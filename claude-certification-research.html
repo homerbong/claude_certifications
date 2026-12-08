@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Certification Research — Developer and Architect</title>
+<style>
+:root{
+  --bg:#f6f2ea; --card:#fffdf8; --ink:#211c16; --muted:#5c5347; --line:#e2d8c8;
+  --accent:#b45309; --accent-soft:#fbe9cf;
+  --blue-soft:#e8eef7; --blue-ink:#1e3a5f;
+  --green-soft:#e6f4ea; --green-ink:#166534;
+  --red-soft:#fdecec; --red-ink:#991b1b;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{background:#211c16;color:#fff;padding:2.5rem 1.25rem 2rem}
+.wrap{max-width:1120px;margin:0 auto}
+header h1{font-size:2rem;line-height:1.15;margin:0 0 .4rem}
+header p{margin:.25rem 0;color:#e9dfd0}
+.meta{font-size:.85rem;color:#c9bdb0}
+main{padding:1.5rem}
+h2{font-size:1.45rem;margin:2.5rem 0 .6rem;padding-top:1rem;border-top:1px solid var(--line)}
+h3{font-size:1.08rem;margin:0 0 .35rem}
+h4{font-size:1rem;margin:1rem 0 .3rem}
+a{color:#9a3412}
+a:hover{color:#7c2d12}
+p,ul,ol{margin:.45rem 0}
+li{margin:.2rem 0}
+.small{font-size:.9rem;color:var(--muted)}
+.callout{background:var(--accent-soft);border:1px solid #e8c58f;border-radius:10px;padding:1rem 1.1rem;margin:1rem 0}
+.callout strong{color:#7c2d12}
+.warn{background:var(--red-soft);border:1px solid #efc0c0;border-radius:10px;padding:1rem 1.1rem;margin:1rem 0}
+.ok{background:var(--green-soft);border:1px solid #bfe0c8;border-radius:10px;padding:1rem 1.1rem;margin:1rem 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:.75rem;margin:1rem 0}
+.card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:1rem 1.1rem;margin:1rem 0}
+.card h3{margin-bottom:.2rem}
+.card .meta{margin:.1rem 0 .5rem}
+.table-wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;margin:1rem 0}
+table{width:100%;border-collapse:collapse;min-width:780px}
+table.material-table{min-width:0}
+table.material-table:not(.exams) td:last-child{width:38%}
+table.exams{min-width:780px}
+th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line);font-size:.9rem}
+th{background:#efe7d9;font-size:.78rem;text-transform:uppercase;letter-spacing:.03em;color:#4b4237}
+tr:last-child td{border-bottom:0}
+tr:hover td{background:#fbf7ef}
+.tag{display:inline-block;font-size:.72rem;line-height:1.4;padding:.1rem .4rem;border-radius:999px;background:#eee7db;color:#4b4237;margin:0 .2rem .2rem 0;white-space:nowrap}
+.tag.official{background:#fdf1dc;color:#7c2d12}
+.tag.free{background:var(--green-soft);color:var(--green-ink)}
+.tag.paid{background:var(--red-soft);color:var(--red-ink)}
+.tag.third{background:var(--blue-soft);color:var(--blue-ink)}
+.toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.25rem;margin:1rem 0}
+.toc ol{margin:.3rem 0 0 1.1rem}
+.toc li{margin:.15rem 0}
+footer{background:#211c16;color:#d8cebe;padding:1.5rem 1.25rem;font-size:.85rem;margin-top:2rem}
+footer a{color:#f0c98b}
+.done-bar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:.7rem .9rem;margin:1rem 0 1.25rem;box-shadow:0 2px 10px rgba(33,28,22,.06)}
+.done-main{display:flex;flex-wrap:wrap;gap:.6rem .9rem;align-items:center;font-size:.9rem}
+.done-hint{color:var(--muted);font-size:.82rem}
+.done-toggle{display:inline-flex;align-items:center;gap:.35rem;cursor:pointer;white-space:nowrap}
+.done-toggle input{width:1rem;height:1rem;accent-color:var(--accent);cursor:pointer}
+#clear-done{border:1px solid var(--line);background:#fff;border-radius:8px;padding:.35rem .6rem;font:inherit;font-size:.85rem;cursor:pointer}
+#clear-done:hover{background:#fbf7ef}
+.done-key{font-size:.78rem;color:var(--muted)}
+.done-key code{background:#f1ebe1;padding:.1rem .3rem;border-radius:4px}
+.done-note{color:var(--red-ink);font-weight:600}
+.check-col{width:3.6rem;text-align:center;padding-right:.2rem;font-size:.68rem}
+.table-wrap a{overflow-wrap:anywhere;word-break:break-word}
+.check-col th,.check-col td{line-height:1.2}
+.done-check{display:inline-flex;align-items:center;gap:.3rem;cursor:pointer;white-space:nowrap}
+.done-check input{width:1rem;height:1rem;accent-color:var(--accent);cursor:pointer}
+tr.is-done{opacity:.5}
+tr.is-done td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+body.hide-done tr.is-done{display:none}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+@media print{
+  .done-bar{display:none}
+  tr.is-done{opacity:1}
+  tr.is-done td:first-child{box-shadow:none}
+}
+@media (max-width:900px){
+  table.exams{min-width:0}
+  table.exams thead{display:none}
+  table.exams, table.exams tbody, table.exams tr, table.exams td{display:block;width:100%}
+  table.exams tr{border:1px solid var(--line);border-radius:10px;padding:.4rem .6rem;margin:.75rem 0;background:var(--card)}
+  table.exams td{border:0;border-bottom:1px dashed var(--line);padding:.4rem .2rem}
+  table.exams td:last-child{border-bottom:0}
+  table.exams td:nth-child(1){text-align:center;padding-left:0;padding-right:0}
+  table.exams td:nth-child(2)::before{content:"Code: ";font-weight:700;color:var(--muted)}
+  table.exams td:nth-child(3)::before{content:"Exam: ";font-weight:700;color:var(--muted)}
+  table.exams td:nth-child(4)::before{content:"Who it is for: ";font-weight:700;color:var(--muted)}
+  table.exams td:nth-child(5)::before{content:"Fee: ";font-weight:700;color:var(--muted)}
+  table.exams td:nth-child(6)::before{content:"Items / time: ";font-weight:700;color:var(--muted)}
+  table.exams td:nth-child(7)::before{content:"Domains: ";font-weight:700;color:var(--muted)}
+  table.exams td:nth-child(8)::before{content:"Notes: ";font-weight:700;color:var(--muted)}
+}
+@media (max-width:700px){
+  header h1{font-size:1.55rem}
+  table{min-width:680px}
+  .grid{grid-template-columns:1fr}
+}
+@media print{
+  body{background:#fff}
+  header{background:#fff;color:#000;padding:0}
+  header p,.meta{color:#333}
+  a{color:#000;text-decoration:none}
+  .card,.table-wrap{break-inside:avoid}
+  .toc{display:none}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <p class="meta">Research note · 7 December 2026</p>
+    <h1>Claude Certification Research</h1>
+    <p>Developer and Architect tracks. Foundations first. For a next-week exam decision.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+<div class="callout">
+<strong>Bottom line.</strong> There is no exam called “Claude Code Certification”. Claude Code is one topic inside the Developer and Architect exams. Five proctored exams exist. All five are open only to people who work at a Claude Partner Network organization. Foundations is the entry level. The Developer – Foundations exam changed on 7 December 2026. Use the new guide.
+</div>
+
+<nav class="toc">
+<strong>On this page</strong>
+<ol>
+<li><a href="#start">Start here: eligibility and the main facts</a></li>
+<li><a href="#glance">1. Summary of material: titles and links</a></li>
+<li><a href="#details">2. What each material is, and how it relates to the exams</a></li>
+<li><a href="#exams">3. All exams found</a></li>
+<li><a href="#pass">4. Resources and plan to pass</a></li>
+<li><a href="#limits">5. Limits of this research</a></li>
+</ol>
+</nav>
+
+<div class="done-bar" role="region" aria-label="Done controls">
+  <div class="done-main">
+    <span><strong id="done-count">0</strong> done</span>
+    <span class="done-hint">Check a box when you finish an item. Your choices are saved in this browser.</span>
+    <label class="done-toggle"><input type="checkbox" id="hide-done"> Hide done</label>
+    <button type="button" id="clear-done">Clear done</button>
+  </div>
+  <div class="done-key">
+    Storage key: <code>claude-cert-research-done</code>
+    <span id="storage-note" class="done-note"></span>
+  </div>
+</div>
+
+<section id="start">
+<h2>Start here: eligibility and the main facts</h2>
+
+<div class="grid">
+<div class="card"><h3>5 exams</h3><p>Associate Foundations, Developer Foundations, Developer Professional, Architect Foundations, Architect Professional.</p></div>
+<div class="card"><h3>Partner only</h3><p>You need an employer that is in the Claude Partner Network. A personal email will not work.</p></div>
+<div class="card"><h3>120 minutes</h3><p>Every exam lasts two hours. The pass mark is a scaled score of 720 out of 1,000.</p></div>
+<div class="card"><h3>$125 or $175</h3><p>Foundations exams cost $125. Professional exams cost $175. These are list prices in USD.</p></div>
+<div class="card"><h3>12 months</h3><p>A credential is valid for 12 months. Renewal before expiry is a free, non-proctored assessment.</p></div>
+<div class="card"><h3>4 attempts</h3><p>You can take an exam up to 4 times in a rolling 12 months. Retake waits grow after each fail.</p></div>
+</div>
+
+<h3>Check these five things before you book</h3>
+<ol>
+<li><strong>Is your employer a Claude Partner Network member?</strong> If no, you cannot register for an exam. Apply to join at <a href="https://claude.com/partners">claude.com/partners</a>. Membership is free.</li>
+<li><strong>Do you have a company email on a domain in the partner record?</strong> Sign in with that email. A personal email will fail.</li>
+<li><strong>Is your country supported?</strong> Not every country is supported. Check the Anthropic supported countries list.</li>
+<li><strong>Can you test online or in a test centre?</strong> Online proctoring needs a stable connection, a quiet room, and a working webcam and microphone.</li>
+<li><strong>Can you wait 14 days after a fail?</strong> The first retake wait is 14 days. The second is 30 days. The third is 90 days.</li>
+</ol>
+
+<div class="warn">
+<strong>If your employer is not a partner, stop here.</strong> You cannot buy or sit any of the five exams. You can still use the free Claude Academy courses and the free practice material in this document. That is a good plan for the next week. It also gives you something real to show when you ask your employer to join the partner network.
+</div>
+
+<p>Registration runs through the Anthropic Partner Academy. You pay at Pearson checkout. Since 12 November 2026, you sign in to Pearson through Partner Academy. There is no separate Pearson username or password.</p>
+</section>
+
+<section id="glance">
+<h2>1. Summary of material: titles and links</h2>
+<p>This section is a list. Section 2 adds descriptions and explains how each item relates to the exams.</p>
+
+<h3>Official Anthropic material</h3>
+<div class="table-wrap">
+<table class="material-table" data-table="official">
+<thead><tr><th>Title</th><th>What it is</th><th>Link</th></tr></thead>
+<tbody>
+<tr><td>Claude Academy catalog</td><td>Free public courses on Claude, Claude Code, the API and MCP</td><td><a href="https://academy.claude.com/courses">academy.claude.com/courses</a></td></tr>
+<tr><td>Claude 101</td><td>Free course, 13 lessons, 2.5 hours, completion badge</td><td><a href="https://academy.claude.com/courses/claude-101">Open course</a></td></tr>
+<tr><td>Claude Code 101</td><td>Free course, 12 lessons, 1.5 hours, completion badge</td><td><a href="https://academy.claude.com/courses/claude-code-101">Open course</a></td></tr>
+<tr><td>Claude Code in action</td><td>Free course, 9 lessons, 1 hour, completion badge</td><td><a href="https://academy.claude.com/courses/claude-code-in-action">Open course</a></td></tr>
+<tr><td>Introduction to Model Context Protocol</td><td>Free course, 10 lessons, 1 hour, completion badge</td><td><a href="https://academy.claude.com/courses/introduction-to-model-context-protocol">Open course</a></td></tr>
+<tr><td>Model Context Protocol: Advanced topics</td><td>Free course, 11 lessons, 1.5 hours, completion badge</td><td><a href="https://academy.claude.com/courses/model-context-protocol-advanced-topics">Open course</a></td></tr>
+<tr><td>Introduction to subagents</td><td>Free course, 4 lessons, about 45 minutes</td><td><a href="https://academy.claude.com/courses/introduction-to-subagents">Open course</a></td></tr>
+<tr><td>Introduction to agent skills</td><td>Free course, 6 lessons, about 1 hour</td><td><a href="https://academy.claude.com/courses/introduction-to-agent-skills">Open course</a></td></tr>
+<tr><td>Building with the Claude API</td><td>Free course, 67 lessons, 8 quizzes, 9 hours, completion badge</td><td><a href="https://academy.claude.com/courses/building-with-the-claude-api">Open course</a></td></tr>
+<tr><td>Tool use with the Messages API</td><td>Free course, 9 lessons, 1.5 hours, completion badge</td><td><a href="https://academy.claude.com/courses/tool-use-with-the-messages-api">Open course</a></td></tr>
+<tr><td>Introduction to evals</td><td>Free course, 4 lessons, 1 hour, completion badge</td><td><a href="https://academy.claude.com/courses/introduction-to-evals">Open course</a></td></tr>
+<tr><td>AI Fluency: Framework and Foundations</td><td>Free course, 14 lessons, 4 hours, completion badge</td><td><a href="https://academy.claude.com/courses/ai-fluency-framework-foundations">Open course</a></td></tr>
+<tr><td>Partner Academy certification prep catalog</td><td>Free prep courses for the five exams. The partner portal may require a partner login.</td><td><a href="https://anthropic-partners.skilljar.com/page/claude-certification-exam-prep-courses">Open catalog</a></td></tr>
+<tr><td>CCDV-F exam page and exam guide v1.1</td><td>Official Developer Foundations page. Guide effective 7 December 2026. 70 items, 8 domains.</td><td><a href="https://anthropic-partners.skilljar.com/claude-certified-developer-foundations-certification">Open exam page</a> · <a href="https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946771/Claude_Certified_Developer_-_Foundations_Exam_Guide_Updated_Dec_7.pdf">Download guide PDF</a></td></tr>
+<tr><td>CCAR-F exam page and exam guide v1.1</td><td>Official Architect Foundations page. Guide effective November 2026. 60 items, 5 domains.</td><td><a href="https://anthropic-partners.skilljar.com/claude-certified-architect-foundations-certification">Open exam page</a> · <a href="https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946250/Claude_Certified_Architect_-_Foundations_Exam_Guide.pdf">Download guide PDF</a></td></tr>
+<tr><td>CCAR-P exam page and exam guide v1.1</td><td>Official Architect Professional page. Guide effective 7 December 2026. 70 items, 7 domains.</td><td><a href="https://anthropic-partners.skilljar.com/claude-certified-architect-professional-certification">Open exam page</a> · <a href="https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946420/Claude_Certified_Architect_-_Professional_Exam_Guide_Updated_Dec_7.pdf">Download guide PDF</a></td></tr>
+<tr><td>CCDV-P exam page</td><td>Official Developer Professional page. 8 domains, 120 minutes.</td><td><a href="https://anthropic-partners.skilljar.com/claude-certified-developer-professional-certification">Open exam page</a></td></tr>
+<tr><td>CCAO-F exam page and exam guide v1.1</td><td>Official Associate Foundations page. Guide updated 7 December 2026. 70 items (60 scored + 10 unscored), 7 domains.</td><td><a href="https://anthropic-partners.skilljar.com/claude-certified-associate-foundations-certification">Open exam page</a> · <a href="https://cc.sj-cdn.net/instructor/6nizmqk8tpzpfjvt6qmmav7rh/public/1794946609/Claude_Certified_Associate_-_Foundations_Exam_Guide_Updated_Dec_7.pdf">Download guide PDF</a></td></tr>
+<tr><td>Certification FAQ</td><td>Eligibility, prices, registration, retakes, renewals, name changes, countries</td><td><a href="https://anthropic-partners.skilljar.com/page/faq-certifications">Open FAQ</a></td></tr>
+<tr><td>Who can take an exam</td><td>Official eligibility rules. Partner-only access and partner email rules.</td><td><a href="https://anthropic-partners.skilljar.com/page/certification-eligibility">Open eligibility page</a></td></tr>
+<tr><td>Pearson VUE: Anthropic certification program</td><td>Scheduling, rescheduling, retake policy, online testing requirements</td><td><a href="https://www.pearsonvue.com/us/en/anthropic.html">Open Pearson page</a></td></tr>
+<tr><td>Claude Code documentation</td><td>Official reference for installation, CLAUDE.md, permissions, MCP, subagents and hooks</td><td><a href="https://code.claude.com/docs">Open docs</a></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Free third-party practice material</h3>
+<div class="table-wrap">
+<table class="material-table" data-table="free">
+<thead><tr><th>Title</th><th>What it is</th><th>Link</th></tr></thead>
+<tbody>
+<tr><td>Cred Farmer</td><td>Free timed mock per certification. One free mock without an account. Full set with a free account. Open beta.</td><td><a href="https://credfarmer.com/">Open site</a> · <a href="https://credfarmer.com/practice/ccdv-f">CCDV-F mock</a> · <a href="https://credfarmer.com/practice/ccar-f">CCAR-F mock</a></td></tr>
+<tr><td>Szymon Paluch CCDV-F practice exam</td><td>Free 70-question mock. Updated 7 December 2026. No account. Progress saved in the browser.</td><td><a href="https://szymonpaluch.com/claude-certified-developer-practice-exam">Open exam</a></td></tr>
+<tr><td>CertShield CCAR-F mock</td><td>Free 50-question mock. 43 single-answer and 7 multi-answer items. No signup. Full course on Udemy.</td><td><a href="https://practice.certshield.academy/assessments/claude-certified-architect-foundations/">Open mock</a></td></tr>
+<tr><td>OpenExamPrep</td><td>578 free questions across five Anthropic exams. No signup. Answers are explained.</td><td><a href="https://open-exam-prep.com/practice/exams/technology/anthropic">Open question bank</a></td></tr>
+<tr><td>SQA Tools CCDV-F practice test</td><td>Free 20-question test for the Claude Code domain. Drawn from a bank of 50. 20 minutes.</td><td><a href="https://sqatools.in/claude-developer-mock-tests/claude-code-practice-test/">Open test</a></td></tr>
+<tr><td>Tecyfy CCAR-F sample</td><td>Free 10-question sample in exam style. Full mock is inside the Daily Bytes app.</td><td><a href="https://tecyfy.com/exams/claude-certified-architect-foundations">Open sample</a></td></tr>
+<tr><td>ccaf-exam.guide and its GitHub repo</td><td>MIT licensed study guide with 12 sections. A CLAUDE.md puts Claude into a mock exam mode. The timed mock is paid and not open yet.</td><td><a href="https://ccaf-exam.guide/">Open site</a> · <a href="https://github.com/Mitek99/claude-certified-architect">Open GitHub repo</a></td></tr>
+<tr><td>AI-TRAINING-PROJECTS/CLAUDE-CERTIFICATIONS repo</td><td>Open-source study repository for four exams. Official guides, blueprints, 320 practice questions, 3 mock exams each, 110 flashcards, and a printable companion. MIT licensed. Facts last verified 5 November 2026.</td><td><a href="https://github.com/AI-Training-Projects/CLAUDE-CERTIFICATIONS">Open repository</a></td></tr>
+<tr><td>Preporato study guide and question bank (GitHub)</td><td>Free, MIT-licensed guide for five Anthropic exams. 150 questions, 30 per exam, with explanations and an offline practice test. Maintained by Preporato, which also sells paid tests. Facts last verified 26 November 2026.</td><td><a href="https://github.com/preporato/claude-certification-guide/tree/main">Open repository</a></td></tr>
+<tr><td>Preporato free CCDV-F sample</td><td>15 free CCDV-F questions with explanations, plus a separate 20-question article. Good first mock attempt; the full 8-test set is paid.</td><td><a href="https://preporato.com/certificates/claude-certified-developer-foundations">Try the free sample</a></td></tr>
+<tr><td>Anas Riad YouTube walkthrough + free mock page</td><td>July 2026 walkthrough of the old 53-question CCDV-F. The description links to a free Claude artifact with six mock tests for four certifications. Useful for style, but the exam is now 70 items.</td><td><a href="https://www.youtube.com/watch?v=k5FYbKhfnyY">Watch video</a> · <a href="https://claude.ai/public/artifacts/83eee27a-0509-45c1-be08-cc3e8b4cbfc8">Open free mock page</a></td></tr>
+<tr><td>AI Cert Guides</td><td>Free lessons, quick reference, glossary and a free diagnostic. Full mocks and drill mode are paid.</td><td><a href="https://aicertguides.com/ccdv-f">CCDV-F page</a> · <a href="https://aicertguides.com/ccar-f">CCAR-F page</a></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>Paid practice material</h3>
+<div class="table-wrap">
+<table class="material-table" data-table="paid">
+<thead><tr><th>Title</th><th>What it is</th><th>Link</th></tr></thead>
+<tbody>
+<tr><td>AI Cert Guides full mocks</td><td>Five full mocks per certification. 407 questions for CCAR-F and 408 for CCDV-F. One-time purchase. Price shown as €9.95.</td><td><a href="https://aicertguides.com/ccar-f">CCAR-F mocks</a> · <a href="https://aicertguides.com/ccdv-f">CCDV-F mocks</a></td></tr>
+<tr><td>Preporato CCDV-F practice tests</td><td>8 full-length tests, 458+ questions, current 7 December 2026 guide (tests 1–6: 53 items; tests 7–8: 70). 500 flashcards, 22 hands-on projects, explanations, exam and learning modes. $19.99 one-time with lifetime access, or included in Pro at $29.99/month. Free 15-question sample.</td><td><a href="https://preporato.com">Open Preporato</a> · <a href="https://preporato.com/certificates/claude-certified-developer-foundations">Open CCDV-F page</a></td></tr>
+<tr><td>Tutorials Dojo CCDV-F practice exams</td><td>Four practice modes: randomized, timed, review and section-based. Eight domains. One year of access.</td><td><a href="https://portal.tutorialsdojo.com/product/claude-certified-developer-foundations-ccdv-f-practice-exams/">Open product page</a></td></tr>
+<tr><td>Daily Bytes app</td><td>Full timed mock in an iPhone, iPad or Android app. The prep course is free. The full mock needs Daily Bytes Plus.</td><td>See the <a href="https://tecyfy.com/exams/claude-certified-architect-foundations">Tecyfy listing</a> for the app link</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section id="details">
+<h2>2. What each material is, and how it relates to the exams</h2>
+<p>This section describes the main items. It says what the item is, which exam it helps with, and how to use it. Start with the official exam guide. Then use the official courses for weak domains. Then use a free mock to test yourself.</p>
+
+<h3>Official exams and official learning</h3>
+
+<div class="card">
+<h3>Official exam guide: CCDV-F v1.1 <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: Claude Certified Developer – Foundations (CCDV-F). Effective 7 December 2026.</p>
+<p><strong>What it is.</strong> The official guide. It has the exam details, the 8 domains with weights, the skills in each domain, sample items, out-of-scope topics, exam-day rules, and recertification rules.</p>
+<p><strong>How it helps.</strong> This is the best single free document. It tells you exactly what the exam tests. Read it first. Make a one-page map of the 8 domains and a confidence score from 1 to 5 for each one.</p>
+<p><strong>How to use it.</strong> Read the guide once. Then read it again while you practise. Use the weights to decide where to spend time. The largest domains are Applications and Integration (20%) and Agents and Workflows (17%).</p>
+</div>
+
+<div class="card">
+<h3>Official exam guide: CCAR-F v1.1 <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: Claude Certified Architect – Foundations (CCAR-F). Effective November 2026.</p>
+<p><strong>What it is.</strong> The official guide. It has the exam details, the 5 domains with weights, the 6 exam scenarios, task statements, sample questions, out-of-scope topics, and exam-day rules.</p>
+<p><strong>How it helps.</strong> The guide names the 6 scenarios: customer support, code generation, multi-agent research, developer productivity, CI/CD, and structured data extraction. Four are chosen at random. Learn to reason in all six.</p>
+<p><strong>How to use it.</strong> Read the scenario list first. For each scenario, write the main decision it tests: architecture, tools and MCP, Claude Code configuration, prompts and structured output, or context management. Then practise one question per domain.</p>
+</div>
+
+<div class="card">
+<h3>Official exam guide: CCAR-P v1.1 <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: Claude Certified Architect – Professional (CCAR-P). Effective 7 December 2026.</p>
+<p><strong>What it is.</strong> The official guide for the advanced architect exam. It has 7 domains and weights, the intended audience, the exam format, and the skills for enterprise architecture, governance, evaluation, and stakeholder work.</p>
+<p><strong>How it helps.</strong> It shows the jump from building to owning. The largest domains are Integration (21%) and Solution Design and Architecture (18%). The exam includes governance, safety, risk, and stakeholder communication.</p>
+<p><strong>How to use it.</strong> Use it after Foundations. Read it to see what Professional expects. Do not use it as your first study guide.</p>
+</div>
+
+<div class="card">
+<h3>CCDV-P exam page <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: Claude Certified Developer – Professional (CCDV-P).</p>
+<p><strong>What it is.</strong> The official page for the advanced developer exam. It lists 8 domains, the passing score, the exam format, and the free prep course.</p>
+<p><strong>How it helps.</strong> It shows the production-scale topics: durable multi-agent systems, observability, incident response, cost at scale, and fleets of coding agents.</p>
+<p><strong>How to use it.</strong> Use it only after CCDV-F. It assumes Developer Foundations knowledge. The certification is recommended but not required.</p>
+</div>
+
+<div class="card">
+<h3>Certification FAQ and eligibility page <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: all five exams.</p>
+<p><strong>What it is.</strong> The official answers to the practical questions: who can register, what it costs, how to register, how retakes work, how renewal works, how name changes work, and which countries are supported.</p>
+<p><strong>How it helps.</strong> This is where you check the rules that can stop you. The most important rule is partner-only access. Certification exams are open to people at Claude Partner Network organizations. A personal email will not work.</p>
+<p><strong>How to use it.</strong> Read the eligibility page before you plan a date. If your domain is not on the partner record, email partner-support@anthropic.com. The change usually takes 7 to 10 days.</p>
+</div>
+
+<div class="card">
+<h3>Pearson VUE Anthropic page <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: all five exams.</p>
+<p><strong>What it is.</strong> The official scheduling and delivery page. It covers test centers, online proctoring, rescheduling, cancellations, retake waits, and the maximum number of attempts.</p>
+<p><strong>How it helps.</strong> It explains the logistics you need for a next-week exam: how to reschedule, what to do if you fail, and how the retake clock works.</p>
+<p><strong>How to use it.</strong> Check the retake rules before you book. The first retake wait is 14 days. The second is 30 days. The third is 90 days. You can take an exam up to 4 times in a rolling 12 months.</p>
+</div>
+
+<div class="card">
+<h3>Partner Academy certification prep catalog <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: all five exams.</p>
+<p><strong>What it is.</strong> Anthropic’s partner learning catalog. It lists the prep course built for each exam and the deeper domain courses.</p>
+<p><strong>How it helps.</strong> The Developer – Foundations page points to a free prep course built for that exam. The Architect – Professional page points to a free prep course. The Architect – Foundations page lists a set of free domain courses instead of one course.</p>
+<p><strong>How to use it.</strong> Look for the prep course that matches your exam code. The catalog is in the partner portal, so you may need a partner account to open it. If you cannot open it, use the public Claude Academy courses and the official guide.</p>
+</div>
+
+<div class="card">
+<h3>Claude Code 101 <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F, CCAR-F, CCAR-P. Free public course. 12 lessons, 1 quiz, about 1.5 hours.</p>
+<p><strong>What it is.</strong> A beginner-to-intermediate course on using Claude Code. It covers installation, the agentic loop, context, tools, permissions, manual mode, accept-edits mode, auto mode, Plan mode, the Explore → Plan → Code → Commit workflow, /compact, /clear, /context, CLAUDE.md, subagents, MCP, and hooks.</p>
+<p><strong>How it helps.</strong> Claude Code is 8% of CCDV-F and 20% of CCAR-F. This course gives you the vocabulary and the hands-on basics. It is a good first course if you have not used Claude Code much.</p>
+<p><strong>How to use it.</strong> Do the course in a real project. Do not only watch. Change a file, add a CLAUDE.md, and use a subagent. Then answer the quiz.</p>
+</div>
+
+<div class="card">
+<h3>Claude Code in action <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F, CCAR-F, CCAR-P. Free public course. 9 lessons, 1 quiz, about 1 hour.</p>
+<p><strong>What it is.</strong> A course on longer, less supervised Claude Code work. It covers steering, compaction, rewind, autonomous goals and loops, a lean CLAUDE.md, skills, permission modes, hooks, scheduled tasks, headless mode, the GitHub action, managed code review, plugins, and verification.</p>
+<p><strong>How it helps.</strong> This is closer to the work in the Architect scenarios. It covers CI/CD, custom commands, skills, and team workflows. It also covers how to check work when no one is watching.</p>
+<p><strong>How to use it.</strong> Build one small CI review or scheduled task. Use a hook to enforce a rule. Then write down what you would change in a CLAUDE.md.</p>
+</div>
+
+<div class="card">
+<h3>Introduction to Model Context Protocol, plus the advanced course <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F, CCAR-F, CCAR-P. Free public courses. 10 lessons plus 11 advanced lessons.</p>
+<p><strong>What it is.</strong> The first course teaches MCP servers and clients in Python: tools, resources, and prompts. The advanced course covers sampling, notifications, roots, and transports.</p>
+<p><strong>How it helps.</strong> MCP is 18% of CCAR-F and 10% of CCDV-F. You need to know when to use an MCP server, how to design a tool, and how errors should come back. The courses give you the technical base.</p>
+<p><strong>How to use it.</strong> Build one MCP server with one tool and one resource. Then add an error case and return a structured error. This is a common exam pattern.</p>
+</div>
+
+<div class="card">
+<h3>Introduction to subagents and Introduction to agent skills <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F, CCAR-F, CCAR-P. Free public courses. About 1 hour and 1 hour.</p>
+<p><strong>What it is.</strong> Two short courses on agents. One covers subagents and when to delegate. The other covers Skills: reusable packages of instructions and resources.</p>
+<p><strong>How it helps.</strong> Agents and orchestration is 17% of CCDV-F and 27% of CCAR-F. Subagents and Skills appear in both. You need to know the difference between a tool, a subagent, and a Skill.</p>
+<p><strong>How to use it.</strong> Build one task with a subagent. Then package the same task as a Skill. Compare the two. Note when a Skill is better because it is reusable and cheap to load.</p>
+</div>
+
+<div class="card">
+<h3>Building with the Claude API <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F, CCAR-F. Free public course. 67 lessons, 8 quizzes, about 9 hours.</p>
+<p><strong>What it is.</strong> A large course on working with Anthropic models. It covers authentication, prompting, evaluations, tool use, RAG, agents, and production patterns.</p>
+<p><strong>How it helps.</strong> It supports the CCDV-F domains for applications, agents, model selection, prompt and context engineering, evaluation, and tools and MCP. It is too long to watch start to finish in a week.</p>
+<p><strong>How to use it.</strong> Use it as a reference. Pick the lessons for your weak domains. Do the quizzes. The course is free and gives a completion badge.</p>
+</div>
+
+<div class="card">
+<h3>Tool use with the Messages API <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F, CCAR-F. Free public course. 9 lessons, 1 quiz, about 1.5 hours.</p>
+<p><strong>What it is.</strong> A focused course on tool use: tool schemas, the tool loop, error handling, and structured output.</p>
+<p><strong>How it helps.</strong> Tool design is 18% of CCAR-F. Tool and MCP is 10% of CCDV-F. This course bridges the API and the agent patterns.</p>
+<p><strong>How to use it.</strong> Write a small tool with a clear schema. Make the error return useful information. Test the loop with a bad input.</p>
+</div>
+
+<div class="card">
+<h3>Introduction to evals <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F, CCAR-P. Free public course. 4 lessons, 1 quiz, about 1 hour.</p>
+<p><strong>What it is.</strong> A short course on evaluation design. It covers what to measure, golden sets, and how to check whether a change helped.</p>
+<p><strong>How it helps.</strong> Evaluation is 10% of CCDV-F and 17% of CCAR-P. It is also part of the Architect Foundations picture. A short course can give you the vocabulary.</p>
+<p><strong>How to use it.</strong> Write 10 test cases for one small feature. Run them before and after a change. Record the result. This is a golden set in miniature.</p>
+</div>
+
+<div class="card">
+<h3>AI Fluency and Claude 101 <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCAO-F and general awareness. Free public courses. 4 hours and 2.5 hours.</p>
+<p><strong>What it is.</strong> Two general courses. Claude 101 covers everyday Claude use. AI Fluency covers how to work with AI systems, including limits and responsible use.</p>
+<p><strong>How it helps.</strong> They are not the main path for Developer or Architect Foundations. They are useful if you need the basics or if you are considering the Associate exam.</p>
+<p><strong>How to use it.</strong> Skip them if you already use Claude daily. Use them only to fill a gap.</p>
+</div>
+
+<div class="card">
+<h3>Claude Code documentation <span class="tag official">Official</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F, CCAR-F, CCAR-P. Official reference.</p>
+<p><strong>What it is.</strong> The official reference for Claude Code: installation, surfaces, sessions, CLAUDE.md, permissions, MCP, subagents, hooks, and headless mode.</p>
+<p><strong>How it helps.</strong> The exam tests decisions, not memorized commands. The docs help you check a configuration or a permission mode when a mock question confuses you.</p>
+<p><strong>How to use it.</strong> Keep the docs open during practice. When you get a question wrong, search the docs for the concept. Write the rule in your own words.</p>
+</div>
+
+<h3>Free practice mocks and question banks</h3>
+
+<div class="card">
+<h3>Szymon Paluch CCDV-F practice exam <span class="tag third">Third party</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F. 70 original questions. Updated 7 December 2026. No account.</p>
+<p><strong>What it is.</strong> A free full-length mock built from the current Developer – Foundations guide. It covers the 8 domains with the current weights. Progress saves in your browser.</p>
+<p><strong>How it helps.</strong> This is the best free first mock for the exam that changed today. It matches the current item count and domain list.</p>
+<p><strong>How to use it.</strong> Take it under exam conditions: 120 minutes, no notes, one sitting. Then review every answer. Write down the domain for each miss.</p>
+</div>
+
+<div class="card">
+<h3>CertShield CCAR-F mock <span class="tag third">Third party</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCAR-F. 50 questions. No signup.</p>
+<p><strong>What it is.</strong> A free 50-question diagnostic with 43 single-answer and 7 multi-answer items. It gives a score by domain and explains every answer.</p>
+<p><strong>How it helps.</strong> It is a quick way to test your architecture and tool-design judgment. The full paid course is on Udemy.</p>
+<p><strong>How to use it.</strong> Use it as a diagnostic, not as your only practice. Then use a full timed mock before you book.</p>
+</div>
+
+<div class="card">
+<h3>Cred Farmer <span class="tag third">Third party</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCAO-F, CCDV-F, CCAR-F, CCAR-P. One free timed mock per exam without an account.</p>
+<p><strong>What it is.</strong> An independent study site with study guides, flashcards, timed mocks, and a readiness score. It is in open beta and currently free. One free mock per exam is open without an account. A free account adds the full set.</p>
+<p><strong>How it helps.</strong> It gives you a second mock for each exam. The site is careful to say that its readiness score is a practice signal, not a prediction.</p>
+<p><strong>How to use it.</strong> Use the free CCAR-F or CCDV-F mock first. If you like it, create a free account for the full set. Check the exam version on the page. Some pages still use the old 53-item CCDV-F guide.</p>
+</div>
+
+<div class="card">
+<h3>OpenExamPrep <span class="tag third">Third party</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: all five exams. 578 questions. No signup.</p>
+<p><strong>What it is.</strong> A free question bank with 5 question cards: Associate Foundations, Architect Foundations, Developer Foundations, Architect Professional, and Developer Professional. Answers are scored and explained.</p>
+<p><strong>How it helps.</strong> It gives you volume. It is useful for quick drills between study sessions.</p>
+<p><strong>How to use it.</strong> Use it for domain drills, not as a full simulation. Check the version on the page. Some banks may be based on older guides.</p>
+</div>
+
+<div class="card">
+<h3>SQA Tools and Tecyfy samples <span class="tag third">Third party</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F and CCAR-F. Short free samples.</p>
+<p><strong>What they are.</strong> SQA Tools has a free 20-question test for the Claude Code domain of CCDV-F. Tecyfy has a free 10-question CCAR-F sample with explanations. Both are small.</p>
+<p><strong>How they help.</strong> They are good for a quick check of one domain or one exam style. They are not full mocks.</p>
+<p><strong>How to use them.</strong> Use SQA Tools after you study the Claude Code domain. Use Tecyfy to see the scenario style. Do a full mock before the real exam.</p>
+</div>
+
+<div class="card">
+<h3>ccaf-exam.guide and its GitHub repo <span class="tag third">Third party</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCAR-F. MIT licensed. A timed mock is paid and not open yet.</p>
+<p><strong>What it is.</strong> An open-source study companion with 12 study sections. A CLAUDE.md file puts Claude into a “Mock Exam Mode”. You ask Claude to start a mock exam, and it quizzes you one section at a time with four-option questions and explanations.</p>
+<p><strong>How it helps.</strong> This is a hands-on way to practise with the tool you are being tested on. It also gives you a free study guide that maps the exam domains.</p>
+<p><strong>How to use it.</strong> Clone the repo, open it in Claude Code, and say “start a mock exam”. Use it for section drills. Do not treat the generated questions as real exam content.</p>
+</div>
+
+<div class="card">
+<h3>AI-TRAINING-PROJECTS study repository <span class="tag third">Third party</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCAO-F, CCDV-F, CCAR-F, CCAR-P. MIT licensed. Free. Facts last verified 5 November 2026.</p>
+<p><strong>What it is.</strong> An open-source repository with study guides for four exams. It collects official exam guides, blueprints with domain weights, cheat sheets, 320 practice questions, three mock exams per exam, 110 flashcards, and a printable companion.</p>
+<p><strong>How it helps.</strong> It gives you a consolidated open-source study set and a printable PDF. It is useful for quick review and for people who want everything in one place.</p>
+<p><strong>How to use it.</strong> Open the repo and check the date on each file. The repo says its facts were last verified on 5 November 2026, so it may not include the 7 December 2026 CCDV-F changes. Use the official guide for the current version.</p>
+</div>
+
+<div class="card">
+<h3>Preporato study guide and question bank <span class="tag third">Third party</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: all five exams. MIT licensed. Free. Facts last verified 26 November 2026.</p>
+<p><strong>What it is.</strong> A free, open-source study guide for the five Anthropic exams. It has 150 practice questions, 30 per exam, with explanations, plus an offline practice test.</p>
+<p><strong>How it helps.</strong> It gives you a compact question bank and a printable companion. The questions cover exam-style scenarios across the domains.</p>
+<p><strong>How to use it.</strong> Use it for a final review and for targeted practice. It is not a substitute for the official guide, and the Preporato site sells a larger paid set.</p>
+</div>
+
+<div class="card">
+<h3>Anas Riad YouTube walkthrough and free mock page <span class="tag third">Third party</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F plus three other certifications in the free artifact. Video from July 2026; free artifact page.</p>
+<p><strong>What it is.</strong> A YouTube walkthrough that shows how to prepare for the developer foundations exam. The description links to a Claude artifact with six free mock tests for four certifications.</p>
+<p><strong>How it helps.</strong> It gives you a quick orientation to the exam style and a free set of practice questions. The artifact is interactive and can generate more questions with Claude.</p>
+<p><strong>How to use it.</strong> Watch the video for an overview, then open the artifact and take one mock. Treat it as a style and volume exercise, not as the current blueprint: the video says the exam has 53 questions, while the current CCDV-F guide has 70. Use the official guide for the 7 December 2026 version.</p>
+</div>
+
+<div class="card">
+<h3>AI Cert Guides free parts <span class="tag third">Third party</span> <span class="tag free">Free</span></h3>
+<p class="meta">For: CCDV-F and CCAR-F. Free lessons, quick reference, glossary, and a free diagnostic.</p>
+<p><strong>What it is.</strong> A structured independent prep site. The free parts include one lesson for many exam objectives, a free diagnostic, and a page per exam with the official blueprint.</p>
+<p><strong>How it helps.</strong> It gives you a study map and a diagnostic. It also tells you what the full mocks cost.</p>
+<p><strong>How to use it.</strong> Take the free diagnostic. Read the lessons for your weakest domains. Use the paid mocks only if you want more volume. The lessons are free; the full mocks and drill mode are paid.</p>
+</div>
+
+<h3>Paid practice mocks</h3>
+
+<div class="card">
+<h3>AI Cert Guides full mocks <span class="tag third">Third party</span> <span class="tag paid">Paid</span></h3>
+<p class="meta">For: CCDV-F and CCAR-F. Five mocks per exam. About 407 or 408 questions. One-time price shown as €9.95.</p>
+<p><strong>What it is.</strong> A paid pack of five full-length timed mocks, scored against the 720 pass mark, plus drill mode. The lessons and diagnostic are free.</p>
+<p><strong>How it helps.</strong> It gives you more full-length practice than the free sites. It is tied to the current exam guide versions.</p>
+<p><strong>How to use it.</strong> Buy one pack for the exam you will take. Do one mock early, review, then do the rest. Do not buy both exams unless you plan to take both.</p>
+</div>
+
+<div class="card">
+<h3>Preporato CCDV-F practice tests <span class="tag third">Third party</span> <span class="tag paid">Paid</span></h3>
+<p class="meta">For: CCDV-F. 8 tests, 458+ questions, current 7 December 2026 guide. $19.99 one-time, or Pro at $29.99/month. Free 15-question sample.</p>
+<p><strong>What it is.</strong> A commercial practice-test pack with eight full-length tests. Tests 1–6 have 53 items and tests 7–8 have 70. It includes explanations, 500 flashcards, 22 hands-on projects, exam and learning modes, and lifetime updates.</p>
+<p><strong>How it helps.</strong> It gives you more volume than the free samples and a current-version pack. The free 15-question sample lets you try the interface before paying.</p>
+<p><strong>How to use it.</strong> Start with the free sample. If you want a full pack, buy the single certification rather than Pro unless you need other exams. Check the version and review policy before you pay.</p>
+</div>
+
+<div class="card">
+<h3>Tutorials Dojo CCDV-F practice exams <span class="tag third">Third party</span> <span class="tag paid">Paid</span></h3>
+<p class="meta">For: CCDV-F. Four modes. Eight domains. One year of access.</p>
+<p><strong>What it is.</strong> A paid practice-exam product with randomized, timed, review, and section-based modes. It includes explanations, references, and cheat sheets.</p>
+<p><strong>How it helps.</strong> It gives you structured drills by domain and a timed mode. The one-year access is useful if you need a longer runway.</p>
+<p><strong>How to use it.</strong> Use section-based tests for weak domains and the timed mode for the final week. Check the current exam guide version before you buy.</p>
+</div>
+
+<div class="card">
+<h3>Daily Bytes app <span class="tag third">Third party</span> <span class="tag paid">Paid</span></h3>
+<p class="meta">For: CCAR-F and other exams. Full timed mock in the app.</p>
+<p><strong>What it is.</strong> A mobile app with a full timed mock and a free prep course. The full mock needs Daily Bytes Plus.</p>
+<p><strong>How it helps.</strong> It is useful if you prefer to practise on a phone or tablet. It gives you a timed, scored experience outside a browser.</p>
+<p><strong>How to use it.</strong> Check the app’s exam version and price before you subscribe. Use it as a second full mock, not as your only source.</p>
+</div>
+
+</section>
+
+<section id="exams">
+<h2>3. All exams found</h2>
+<p>There are five exams in the Claude Certification Program. All five are proctored. All five are delivered through Pearson VUE. All five use a scaled score from 100 to 1,000. The pass mark is 720.</p>
+
+<div class="table-wrap">
+<table class="exams material-table" data-table="exam">
+<thead><tr><th>Code</th><th>Exam</th><th>Who it is for</th><th>Fee</th><th>Items / time</th><th>Domains</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td>CCAO-F</td><td>Claude Certified Associate – Foundations</td><td>Everyday professional use of Claude. Consultants, project leads, and business and technical roles.</td><td>$99</td><td>70 items (60 scored + 10 unscored) / 120 min</td><td>7</td><td>Does not count toward Partner Network tier eligibility.</td></tr>
+<tr><td>CCDV-F</td><td>Claude Certified Developer – Foundations</td><td>Software engineers, AI/ML engineers, full-stack and backend developers, and solutions engineers who build and ship Claude applications, agents, and workflows.</td><td>$125</td><td>70 items (60 scored + 10 unscored) / 120 min</td><td>8</td><td>Guide v1.1 effective 7 December 2026. No formal prerequisite. Typical: 1–5 years of engineering experience and 6+ months with Claude.</td></tr>
+<tr><td>CCDV-P</td><td>Claude Certified Developer – Professional</td><td>Experienced engineers who run Claude applications and agents in production at scale.</td><td>$175</td><td>70 items (60 scored + 10 unscored) / 120 min</td><td>8</td><td>Assumes CCDV-F knowledge. Recommended but not required. Guide v1.0 effective November 2026.</td></tr>
+<tr><td>CCAR-F</td><td>Claude Certified Architect – Foundations</td><td>Solution architects and technical practitioners who design and build agentic systems.</td><td>$125</td><td>60 items / 120 min</td><td>5</td><td>4 scenarios chosen from a bank of 6. Guide v1.1 effective November 2026. No formal prerequisite. Typical: 6+ months with Claude.</td></tr>
+<tr><td>CCAR-P</td><td>Claude Certified Architect – Professional</td><td>Mid- to senior technical professionals who own the full lifecycle of a Claude solution.</td><td>$175</td><td>70 items (60 scored + 10 unscored) / 120 min</td><td>7</td><td>Guide v1.1 effective 7 December 2026. CCAR-F recommended but not required. Typical: 3+ years of architecture or platform engineering and 6+ months with Claude in production.</td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>CCDV-F domains and weights (v1.1, 7 December 2026)</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Domain</th><th>Weight</th></tr></thead>
+<tbody>
+<tr><td>Agents and Workflows</td><td>17%</td></tr>
+<tr><td>Applications and Integration</td><td>20%</td></tr>
+<tr><td>Claude Code</td><td>8%</td></tr>
+<tr><td>Eval, Testing, and Debugging</td><td>10%</td></tr>
+<tr><td>Model Selection and Optimization</td><td>12%</td></tr>
+<tr><td>Prompt and Context Engineering</td><td>15%</td></tr>
+<tr><td>Security and Safety</td><td>8%</td></tr>
+<tr><td>Tools and MCP</td><td>10%</td></tr>
+<tr><td><strong>Total</strong></td><td><strong>100%</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>CCAR-F domains and weights (v1.1, November 2026)</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Domain</th><th>Weight</th></tr></thead>
+<tbody>
+<tr><td>Agentic Architecture and Orchestration</td><td>27%</td></tr>
+<tr><td>Tool Design and MCP Integration</td><td>18%</td></tr>
+<tr><td>Claude Code Configuration and Workflows</td><td>20%</td></tr>
+<tr><td>Prompt Engineering and Structured Output</td><td>20%</td></tr>
+<tr><td>Context Management and Reliability</td><td>15%</td></tr>
+<tr><td><strong>Total</strong></td><td><strong>100%</strong></td></tr>
+</tbody>
+</table>
+</div>
+
+<h3>CCDV-P domains and weights</h3>
+<ul>
+<li>Production Integration, Reliability, and Knowledge Grounding — 20%</li>
+<li>Advanced Agent Architecture and Orchestration — 17%</li>
+<li>Observability and Production Monitoring — 12%</li>
+<li>Evaluation Engineering and Quality Assurance — 12%</li>
+<li>Runtime Guardrails and Production Security — 11%</li>
+<li>Advanced Debugging and Incident Response — 10%</li>
+<li>Agent Fleet Operations for Software Delivery — 10%</li>
+<li>Cost and Latency Optimization at Scale — 8%</li>
+</ul>
+
+<h3>CCAR-P domains and weights</h3>
+<ul>
+<li>Integration — 21%</li>
+<li>Solution Design and Architecture — 18%</li>
+<li>Evaluation, Testing, and Optimization — 17%</li>
+<li>Governance, Safety, and Risk Management — 16%</li>
+<li>Claude Models, Prompting, and Context Engineering — 13%</li>
+<li>Developer Productivity and Operational Enablement — 8%</li>
+<li>Stakeholder Communication and Lifecycle Management — 7%</li>
+</ul>
+
+<h3>How the exam works</h3>
+<ul>
+<li><strong>Format.</strong> Scenario-based multiple choice. Each item states how many answers to select. Some items are multiple-response.</li>
+<li><strong>Time.</strong> 120 minutes.</li>
+<li><strong>Score.</strong> A scaled score from 100 to 1,000. You need 720 to pass.</li>
+<li><strong>Results.</strong> Pass or fail, the scaled score, and the percent correct by domain.</li>
+<li><strong>Validity.</strong> 12 months from the date the credential is awarded.</li>
+<li><strong>Renewal.</strong> Before it expires, review what has changed and pass a free, non-proctored assessment on Partner Academy. If it lapses, you take the full exam again and pay the full fee.</li>
+<li><strong>Retakes.</strong> Wait 14 days after the first fail, 30 days after the second, and 90 days after the third. You can take an exam up to 4 times in a rolling 12 months. Each attempt costs the fee.</li>
+<li><strong>Reschedule.</strong> Online proctored exams: up to 1 hour before. Test center: up to 48 hours before. Miss the deadline or do not show up, and the fee is forfeited.</li>
+<li><strong>Identity.</strong> You must be 18 or older and show a government-issued ID. The name on your registration must match the ID exactly. You can change your name once per year, and confirming it locks the name for a year.</li>
+<li><strong>Language.</strong> English and Japanese. You choose the language when you schedule.</li>
+<li><strong>Rules.</strong> A proctor sees and hears you for online exams. No phones, smart watches, notes, second screens, or recording devices. You must accept a non-disclosure agreement before the exam.</li>
+<li><strong>Partner tier.</strong> CCDV-F, CCDV-P, CCAR-F, and CCAR-P count toward Claude Partner Network tier eligibility. CCAO-F does not.</li>
+</ul>
+
+<h3>Which exam should you take?</h3>
+<ul>
+<li><strong>Build and ship applications, agents, and workflows:</strong> CCDV-F. It is the developer Foundations exam. It is the closest match for a senior full-stack engineer who works in code.</li>
+<li><strong>Design solutions, lead architecture, and advise clients:</strong> CCAR-F. It is the architect Foundations exam. It is more focused on architecture, orchestration, tools and MCP, and Claude Code configuration.</li>
+<li><strong>Use Claude every day in a non-technical role:</strong> CCAO-F. It is the Associate Foundations exam. It does not count toward Partner Network tier eligibility.</li>
+<li><strong>Run Claude systems at production scale:</strong> CCDV-P. It assumes Developer Foundations knowledge.</li>
+<li><strong>Own enterprise architecture and governance:</strong> CCAR-P. It is the advanced architect exam. CCAR-F is recommended but not required.</li>
+</ul>
+
+<div class="callout">
+<strong>Start with Foundations.</strong> Foundations is the entry level. Professional is a separate exam. Foundations does not upgrade to Professional automatically. You can sit Professional without Foundations, but you should prepare for it as a different exam.
+</div>
+
+<div class="warn">
+<strong>CCDV-F changed on 7 December 2026.</strong> The current guide says 70 items: 60 scored and 10 unscored. The old guide and some third-party pages say 53 items. The domain weights also changed. Use the current guide and a mock that says it was updated on 7 December 2026.
+</div>
+
+</section>
+
+<section id="pass">
+<h2>4. Resources and plan to pass</h2>
+
+<div class="callout">
+<strong>For your situation.</strong> If you write code every day, start with CCDV-F. If you spend most of your time designing solutions and leading architecture, start with CCAR-F. Both are Foundations. Take one. Then decide whether to continue to Professional.
+</div>
+
+<h3>First: separate practice from the real exam</h3>
+<ul>
+<li>A mock exam is not the real exam. You cannot take the real exam for free. Each real attempt costs $125 or $175.</li>
+<li>The real exam is proctored and identity-verified. The questions are confidential. You must accept a non-disclosure agreement.</li>
+<li>You can take a mock as many times as you like. You can take the real exam up to 4 times in 12 months. Each attempt costs the fee.</li>
+<li>If you want “a couple of attempts”, the sensible plan is two full mocks before you book. Then one real attempt. If you fail, wait 14 days and review the domain scores.</li>
+</ul>
+
+<h3>A 14-day plan for Foundations</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Days</th><th>Work</th><th>Time</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Read the CCDV-F or CCAR-F guide. Write the domains and weights. Score your confidence from 1 to 5.</td><td>2 hours</td></tr>
+<tr><td>2–4</td><td>Official courses for weak domains. Build one small project: a tool, an MCP server, or a Claude Code workflow.</td><td>6–8 hours</td></tr>
+<tr><td>5–7</td><td>Free mock 1. Review every answer. Build a list of gaps.</td><td>4–5 hours</td></tr>
+<tr><td>8–10</td><td>Study the gaps. Use the guide and the official courses. Do not re-watch what you know.</td><td>6–8 hours</td></tr>
+<tr><td>11–12</td><td>Free mock 2 under exam conditions. Review. Repeat the weakest domain.</td><td>4–5 hours</td></tr>
+<tr><td>13</td><td>Light review. Read your gap list. Check exam logistics. Stop studying late.</td><td>2 hours</td></tr>
+<tr><td>14</td><td>Exam day.</td><td>2 hours plus setup</td></tr>
+</tbody>
+</table>
+</div>
+<p>If you have more time, add a third mock and a second hands-on project. If you have less than a week, use the plan in the next box.</p>
+
+<div class="warn">
+<strong>Next-week plan.</strong> Book nothing until you have done two things: check partner eligibility, and finish a free mock. If your score is far below 720 after review, move the real exam. A failed attempt costs money and 14 days. A free mock costs nothing.
+</div>
+
+<h3>What to practise</h3>
+<ul>
+<li><strong>Architecture choices.</strong> Workflow versus agent. Orchestrator versus subagents. When to escalate. When to stop.</li>
+<li><strong>Tool and MCP design.</strong> Clear schemas. Useful errors. Structured output. Handling timeouts and partial results.</li>
+<li><strong>Claude Code configuration.</strong> CLAUDE.md hierarchy. Permission modes. Skills, commands, hooks, and subagents. Headless mode and CI.</li>
+<li><strong>Prompt and context engineering.</strong> System prompts with clear criteria. Few-shot examples. Structured output. Compaction. Context handoffs.</li>
+<li><strong>Evaluation and debugging.</strong> Golden sets. Failure modes. Traces. Isolation between the integration layer and model output.</li>
+<li><strong>Model and cost choices.</strong> Model tiers. Latency, quality, and cost. Caching, batching, and token budgets.</li>
+<li><strong>Security.</strong> Prompt injection. Least privilege. Secret handling. Guardrails that do not depend on the model.</li>
+</ul>
+
+<h3>Common anti-patterns to know</h3>
+<ol>
+<li>Looping until the text says “done”. The loop should use stop_reason: tool_use means keep going; end_turn means stop.</li>
+<li>Returning an empty list for both “no results” and “error”. The agent cannot tell them apart.</li>
+<li>Retrying the same failure without new information. More retries do not fix a missing document or a bad schema.</li>
+<li>Reviewing your own code in the same context. Use a fresh instance with only the diff and the criteria.</li>
+<li>Putting secrets in a shared config file. Use environment variables and a server-side secret store.</li>
+<li>Asking one long session to hold everything. Use compaction, summaries, and handoffs.</li>
+<li>Treating a model’s confidence as a measurement. Use a golden set and a judge that you calibrated.</li>
+</ol>
+
+<h3>Free resources that help most</h3>
+<ol>
+<li>The official exam guide. Read it twice.</li>
+<li>The official Claude Academy courses for your weak domains.</li>
+<li>The Szymon Paluch CCDV-F mock. It matches the 7 December guide.</li>
+<li>CertShield for CCAR-F. It is a quick 50-question diagnostic.</li>
+<li>Cred Farmer for a second full mock.</li>
+<li>The open-source ccaf-exam.guide repo for a hands-on Claude mock mode.</li>
+<li>The Claude Code docs for configuration details.</li>
+<li>Preporato's free 15-question CCDV-F sample, and its GitHub guide with 30 questions per exam.</li>
+<li>Anas Riad's video for a quick orientation, but remember the current CCDV-F has 70 items, not 53.</li>
+</ol>
+
+<h3>Paid resources that help most</h3>
+<ul>
+<li>AI Cert Guides full mocks for one exam. About €9.95. Five mocks and drill mode.</li>
+<li>Tutorials Dojo for CCDV-F if you want four practice modes and a year of access.</li>
+<li>Preporato CCDV-F practice tests if you want 8 tests and 458+ questions for $19.99 one-time.</li>
+<li>Daily Bytes if you prefer an app.</li>
+</ul>
+<div class="callout"><strong>Do not buy “exam dumps”.</strong> The real questions are confidential. Dump sites often sell old or wrong questions. They can also break the exam rules. Use mocks that explain why every distractor is wrong.</div>
+
+<h3>Exam-day checklist</h3>
+<ul>
+<li>Check your country and your partner email.</li>
+<li>Test your webcam, microphone, and connection for online proctoring.</li>
+<li>Use a quiet room. Clear the desk. No phone, no watch, no second screen.</li>
+<li>Bring your government-issued ID. The name must match your registration exactly.</li>
+<li>Arrive early. For a test center, arrive about 30 minutes early. For OnVUE, follow the Pearson check-in time.</li>
+<li>Accept the NDA. Do not open the exam before you are ready.</li>
+<li>Manage the clock. The exam is 120 minutes. Flag hard items and return to them.</li>
+<li>After the exam, read the domain scores. They show where to focus if you retake.</li>
+</ul>
+</section>
+
+<section id="limits">
+<h2>5. Limits of this research</h2>
+<ul>
+<li>I could not check whether your employer is in the Claude Partner Network. That is the first question.</li>
+<li>I could not check Pearson seat availability for next week.</li>
+<li>Some third-party pages use the old CCDV-F guide with 53 items, including the YouTube walkthrough and Preporato tests 1–6. The current guide says 70 items, with 60 scored and 10 unscored. Use the current guide and a current mock.</li>
+<li>Prices are list prices. Partner discounts may apply. I did not check every checkout price.</li>
+<li>Mock questions are not real exam questions. Real questions are confidential.</li>
+<li>This is independent research. It is not official Anthropic guidance, and it is not affiliated with Anthropic or Pearson.</li>
+</ul>
+</section>
+</main>
+
+<footer>
+<p>Independent research. Not affiliated with Anthropic, Pearson VUE or Credly. Prices and exam details can change. Check the official pages before you pay.</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'claude-cert-research-done';
+  var HIDE_KEY = 'claude-cert-research-hide-done';
+  var LEGACY_KEY = 'claude-cert-research-excluded';
+  var note = document.getElementById('storage-note');
+
+  function slug(value) {
+    return (value || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60);
+  }
+
+  function readIDs() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (!raw) {
+        var legacy = localStorage.getItem(LEGACY_KEY);
+        if (legacy) {
+          localStorage.setItem(KEY, legacy);
+          raw = legacy;
+        }
+      }
+      if (!raw) return [];
+      var parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed.filter(function (id) { return typeof id === 'string'; }) : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function writeIDs(ids) {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(ids));
+      if (note) note.textContent = '';
+      return true;
+    } catch (error) {
+      if (note) note.textContent = 'This browser is blocking local storage. Done items last until you reload.';
+      return false;
+    }
+  }
+
+  var doneItems = new Set(readIDs());
+  var usedIDs = new Set();
+  var tables = document.querySelectorAll('table.material-table');
+
+  function uniqueID(base) {
+    var id = base;
+    var suffix = 2;
+    while (usedIDs.has(id)) {
+      id = base + '-' + suffix;
+      suffix += 1;
+    }
+    usedIDs.add(id);
+    return id;
+  }
+
+  function makeCheckbox(id, title) {
+    var label = document.createElement('label');
+    label.className = 'done-check';
+
+    var box = document.createElement('input');
+    box.type = 'checkbox';
+    box.dataset.done = id;
+    box.setAttribute('aria-label', 'Mark as done: ' + title);
+    box.checked = doneItems.has(id);
+
+    var text = document.createElement('span');
+    text.textContent = 'Done';
+
+    label.appendChild(box);
+    label.appendChild(text);
+    return label;
+  }
+
+  Array.prototype.forEach.call(tables, function (table) {
+    if (!table.tBodies || !table.tBodies.length) return;
+
+    var isExam = table.dataset.table === 'exam' || table.classList.contains('exams');
+    var prefix = table.dataset.table || (isExam ? 'exam' : 'item');
+    var body = table.tBodies[0];
+
+    if (table.tHead && table.tHead.rows.length && table.tHead.rows[0].cells.length) {
+      var header = document.createElement('th');
+      header.className = 'check-col';
+      header.scope = 'col';
+      header.textContent = 'Done';
+      table.tHead.rows[0].insertBefore(header, table.tHead.rows[0].cells[0]);
+    }
+
+    Array.prototype.forEach.call(body.rows, function (row) {
+      if (row.querySelector('input[data-done]')) return;
+
+      var codeCell = row.cells[0];
+      var titleCell = isExam ? row.cells[1] : row.cells[0];
+      var title = (titleCell.innerText || titleCell.textContent || '').trim().replace(/\s+/g, ' ');
+      var idSource = isExam ? codeCell : titleCell;
+      var id = uniqueID(prefix + '-' + slug(idSource.innerText || title));
+
+      var cell = document.createElement('td');
+      cell.className = 'check-col';
+      cell.appendChild(makeCheckbox(id, title || 'this item'));
+      row.insertBefore(cell, row.cells[0]);
+    });
+  });
+
+  var validIDs = new Set();
+  document.querySelectorAll('input[data-done]').forEach(function (box) {
+    validIDs.add(box.dataset.done);
+  });
+  doneItems.forEach(function (id) {
+    if (!validIDs.has(id)) doneItems.delete(id);
+  });
+
+  function updateCount() {
+    var count = document.querySelectorAll('input[data-done]:checked').length;
+    var countNode = document.getElementById('done-count');
+    if (countNode) countNode.textContent = String(count);
+  }
+
+  function applyState() {
+    document.querySelectorAll('input[data-done]').forEach(function (box) {
+      box.checked = doneItems.has(box.dataset.done);
+      var row = box.closest('tr');
+      if (row) row.classList.toggle('is-done', box.checked);
+    });
+
+    var hide = document.getElementById('hide-done');
+    if (hide) {
+      hide.checked = localStorage.getItem(HIDE_KEY) === '1';
+      document.body.classList.toggle('hide-done', hide.checked);
+    }
+
+    updateCount();
+  }
+
+  document.addEventListener('change', function (event) {
+    var box = event.target;
+    if (!(box instanceof HTMLInputElement) || !box.dataset.done) return;
+
+    if (box.checked) doneItems.add(box.dataset.done);
+    else doneItems.delete(box.dataset.done);
+
+    var row = box.closest('tr');
+    if (row) row.classList.toggle('is-done', box.checked);
+
+    writeIDs(Array.from(doneItems));
+    updateCount();
+  });
+
+  var hide = document.getElementById('hide-done');
+  if (hide) {
+    hide.addEventListener('change', function () {
+      try {
+        localStorage.setItem(HIDE_KEY, hide.checked ? '1' : '0');
+      } catch (error) {
+        if (note) note.textContent = 'This browser is blocking local storage. Choices last until you reload.';
+      }
+      document.body.classList.toggle('hide-done', hide.checked);
+    });
+  }
+
+  var clear = document.getElementById('clear-done');
+  if (clear) {
+    clear.addEventListener('click', function () {
+      if (!window.confirm('Clear all done items?')) return;
+      doneItems.clear();
+      try {
+        localStorage.removeItem(KEY);
+        localStorage.removeItem(LEGACY_KEY);
+      } catch (error) {
+        if (note) note.textContent = 'This browser is blocking local storage. Done items last until you reload.';
+      }
+      document.querySelectorAll('input[data-done]').forEach(function (box) {
+        box.checked = false;
+        var row = box.closest('tr');
+        if (row) row.classList.remove('is-done');
+      });
+      updateCount();
+    });
+  }
+
+  applyState();
+})();
+</script>
+
+</body>
+</html>
