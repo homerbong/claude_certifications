@@ -1,0 +1,17 @@
+{
+  "lspclient": {
+    "servers": {
+      "python": {
+        "settings": {
+          "pylsp": {
+            "plugins": {
+              "jedi": {
+                "environment": "/home/amacsim/Projects/claude-certifications/mcp_project/.venv/bin/python"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

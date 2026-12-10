@@ -1,0 +1,27 @@
+{
+  "lspclient": {
+    "servers": {
+      "python": {
+        "highlightingModeRegex": "^Python$",
+        "servers": {
+          "pylsp": {
+            "command": [
+              "pylsp",
+              "--check-parent-process"
+            ],
+            "rootIndicationFileNames": ["pyproject.toml"],
+            "settings": {
+              "pylsp": {
+                "plugins": {
+                  "jedi": {
+                    "environment": "/home/amacsim/Projects/claude-certifications/mcp_project/.venv/bin/python"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
