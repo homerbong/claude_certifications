@@ -1,4 +1,5 @@
-from mcp.server.fastmcp import FastMCP
+from mcp.server.fastmcp import FastMCP, Context
+from mcp.types import SamplingMessage, TextContent
 from mcp.server.fastmcp.prompts import base
 from pydantic import Field
 
@@ -27,7 +28,6 @@ def read_document(
 
     return docs[doc_id]
 
-# TODO: Write a tool to edit a doc
 @mcp.tool(
     name="edit_document",
     description="Edit a document by replacing a string in the documents content with a new string.")
@@ -41,6 +41,47 @@ def edit_document(
 
     docs[doc_id] = docs[doc_id].replace(old_str, new_str)
 
+
+@mcp.tool(
+    name="summarize",
+    description="It's used to summarize a provided text."
+)
+async def summarize(
+    text_to_summarize: str = Field(description="The text that needs to be summarized"),
+    ctx: Context = None,
+):
+    if ctx is None:
+        raise ValueError("Context not provided")
+
+    await ctx.info("Preparing the prompt")
+    await ctx.report_progress(1, 100)
+
+    prompt = f"""
+    Please summarize the following text:
+    {text_to_summarize}
+"""
+
+    await ctx.info("Preparing the sampling message.")
+    await ctx.report_progress(5, 100)
+    result = await ctx.session.create_message(
+        messages=[
+            SamplingMessage(
+                role="user",
+                content=TextContent(type="text", text=prompt)
+            )
+        ],
+        max_tokens=4000,
+        system_prompt="You are a helpful research assistant."
+    )
+    await ctx.info("Received the sampling message response")
+    await ctx.report_progress(98, 100)
+
+    if result.content.type == "text":
+        await ctx.info("Processed the sampling message")
+        await ctx.report_progress(99, 100)
+        return result.content.text
+    else:
+        raise ValueError("Sampling failed")
 
 @mcp.resource(
     "docs://documents",

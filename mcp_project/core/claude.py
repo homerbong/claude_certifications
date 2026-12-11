@@ -64,29 +64,10 @@ class Claude:
         if system:
             params["system"] = system
 
-        print(params["max_tokens"])
-        print(params["messages"])
-        print(params["model"])
-        print(params["temperature"])
-
         try:
-            models = self.client.models.list()
-            matches = [model for model in models.data if model.id == "upstage/solar-mini-4-5:free" or model.id == "upstage/solar-mini-4-5" or 'deepseek' in model.id]
-            # print(matches)
-
             result = self.client.chat.completions.create(**params)
-            print(result)
+            # print(result)
             return result
         except BadRequestError as e:
-            print(e)
-            print("Request Headers")
-            print(e.request.headers)
-            print()
-            print("Request Content:")
-            print(e.request.content)
-            print()
-            print("Response content")
-            print(e.response.content)
-            print(e.response.headers)
-            # print(BadRequestError.request)
-            # print(BadRequestError.response)
+            print(BadRequestError.request)
+            print(BadRequestError.response)

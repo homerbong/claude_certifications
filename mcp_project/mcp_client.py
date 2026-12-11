@@ -1,12 +1,21 @@
 import sys
 import asyncio
 import json
+import logging
 from pydantic import AnyUrl
 from typing import Optional, Any
 from contextlib import AsyncExitStack
 from mcp import ClientSession, StdioServerParameters, types
 from mcp.client.stdio import stdio_client
-
+from mcp.client.session import RequestContext
+from mcp.types import (
+    CreateMessageRequestParams,
+    CreateMessageResult,
+    TextContent,
+    SamplingMessage,
+    LoggingMessageNotificationParams,
+)
+from core.claude import Claude
 
 class MCPClient:
     def __init__(
@@ -14,12 +23,54 @@ class MCPClient:
         command: str,
         args: list[str],
         env: Optional[dict] = None,
+        claude_service: Claude = None,
     ):
         self._command = command
         self._args = args
         self._env = env
         self._session: Optional[ClientSession] = None
         self._exit_stack: AsyncExitStack = AsyncExitStack()
+        self._claude_service = claude_service
+
+
+    async def sampling_callback(
+        self,
+        context: RequestContext,
+        params: CreateMessageRequestParams
+    ):
+        if (self._claude_service is None):
+            raise ValueError("Claude service not provided")
+
+
+        print("Calling the sampling callback")
+
+        text = self._claude_service.chat(params.messages)
+
+        return CreateMessageResult(
+            role="assistant",
+            model=self._claude_service.model,
+            content=TextContent(type="text", text="".join(
+                block.text for block in text.content if block.type == "text"
+            )),
+        )
+
+    async def logging_callback(
+        self,
+        params: LoggingMessageNotificationParams,
+    ):
+        print(params.data)
+
+    async def print_progress_callback(
+        self,
+        progress: float,
+        total: float | None,
+        message: str | None,
+    ):
+        if total is not None:
+            percentage = (progress / total) * 100
+            print(f"Progress: {progress}/{total} ({percentage:.1f}%)")
+        else:
+            print(f"Progress: {progress}")
 
     async def connect(self):
         server_params = StdioServerParameters(
@@ -32,7 +83,12 @@ class MCPClient:
         )
         _stdio, _write = stdio_transport
         self._session = await self._exit_stack.enter_async_context(
-            ClientSession(_stdio, _write)
+            ClientSession(
+                _stdio,
+                _write,
+                sampling_callback=self.sampling_callback,
+                logging_callback=self.logging_callback,
+            )
         )
         await self._session.initialize()
 
@@ -50,7 +106,12 @@ class MCPClient:
     async def call_tool(
         self, tool_name: str, tool_input: dict
     ) -> types.CallToolResult | None:
-        return await self.session().call_tool(tool_name, tool_input)
+        print("Calling tool")
+        return await self.session().call_tool(
+            tool_name,
+            tool_input,
+            progress_callback=self.print_progress_callback,
+        )
 
     async def list_prompts(self) -> list[types.Prompt]:
         result = await self.session().list_prompts()

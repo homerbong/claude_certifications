@@ -43,7 +43,7 @@ async def main():
 
     async with AsyncExitStack() as stack:
         doc_client = await stack.enter_async_context(
-            MCPClient(command=command, args=args)
+            MCPClient(command=command, args=args, claude_service=claude_service)
         )
         clients["doc_client"] = doc_client
 
