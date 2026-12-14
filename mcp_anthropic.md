@@ -152,3 +152,11 @@ There is a workaround to make HTTP transport to allow for bidirectional messagin
 In order to avoid the limitations of the HTTP transport, when the initialization handshake is done the Server `InitializeResult` sends in the response headers the `mcp-session-id` which is then acknowledged in a request header on the `InitializedNotification`. At this point the client can make an optional `GET` request to the server's `/mcp` endpoint with the same request header which starts an Server Sent Event (SSE) connection which can be kept open for an arbitrary amount of time. This is what allows the server to send requests to the client. 
 When a `CallToolRequest` is sent to the `POST` `/mcp` endpoint another SSE connection with the same session id is created which is going to be dropped as soon as the `CallToolResult` is sent.
 `ProgressNotification` is sent on the SSE channel opened with the `GET` request. `LoggingMessageNotification` and `CallToolResult` is sent through the `POST` request SSE channel.
+
+### `stateless_http` set to `true`
+This is used when the MCP server is expected to scale horizontally. This generally implies putting a load balancer in front of the multiple server instances. But not all requests made to the load balancer will be initialized with the same server instance which would imply that there must be a lot of coordination between the instances of the server.
+To avoid this complication, setting `stateless_http` to `true` remove the session id from the header so it won't be possible to initialize the SSE connections. Additionally this implies that the `InitializeRequest` is not necessary anymore which reduces the amount of requests made to the server.
+This disables sampling (since it's a request from the server to the client) and progress notifications.
+
+### `json_response` set to `true`
+This means that the `POST` requests can't be streamed anymore. Once again this means that there is no SSE connection established. This means that the `ToolCallRequest `will wait until the tool execution finishes and returns a `ToolCallResult`. This disables logging.
