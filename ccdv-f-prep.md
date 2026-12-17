@@ -449,3 +449,301 @@ The unit Claude uses to measure and process text. The characters-per-token avera
 A content block returned by the assistant when Claude wants to call a function. Contains the tool name, a unique ID, and the input arguments Claude wants passed to your code. Every tool_use block must be answered by a matching tool_result block in the immediately following user turn, with the same ID preserved exactly.
 
 
+# Claude Code, MCP & Integration
+
+The main problem that this problem tries to solve is to how to make the code running on your local machine work in production or on someone else's machine. It teaches how to correctly configure claude so that permissions don't break, how to not leak credentials, how scripts can be correctly identified.
+
+## Claude Code agent loop, permission modes, settings, and where a human gate goes
+
+Claude Code works the same way it was described in the previous module but adds an additional layer. A permission system that gates every action the agent wants to take.
+
+### How Claude Code works through a task: explore plan and code
+When asked to make a change, Claude Code does not immediately makes changes. It firsts explores, reading the code base and relevant files, it plans, which means that it puts together the collected information and tries to determine what to do, it presents the plan to the user for review and approval and only if passes the human gate it executes the changes. The plan mode helps the changes to be more efficient and it blocks claude from making any changes.
+
+### Permission modes: approvals, gates, and constraints
+The permission modes determine how often Claude Code will stop to ask for confirmation.
+#### default
+Auto approves reads. Almost all file edits and shell commands require confirmation. It is safe but slow on trusted work.
+#### acceptEdits
+Auto approves reads, file edits, and common filesystem commands (`mkdir`, `touch`, `rm`, `rmdir`, `mv`, `cp`, and `sed`) in the working directory, and writes to protected paths. It still gates other shell commands and writes outside the working directory. It is useful for the trusted local work. Not appropriate if the agent must run scripts.
+#### plan
+Auto approves reads only. It gates all edits and shell commands until plan is approved. Useful for reasearch and proposals. Makes no edits. Useful for exploration of unfamiliar code bases.
+#### auto
+Auto approves everything but after a separate classifier reviews the action and if needed escalates it to the user especially for things out of the request reqiurements, that targets unknown infrastructure, or looks malicious. It gates production deploys and migrations, mass deletes, credential exfiltration, and force-push to main are blocked by default. It is risky although reduces prompts.
+#### dontAsk
+Auto approves only tools you pre-approved in an allow rule plus read-only commands. Auto-denies everything else so it gates even calls to tools not on the allow list. It is useful for locked-down CI and scripts. It introduces friction on local interactive work.
+#### bypassPermissions
+Auto approves all tool calls. No confirmation prompts. Standard permission checks are bypassed. Only catastrophic delete commands still trigger a last-resort prompt. Used only in isolated containers or VM where the environment is disposable.
+
+### Where does the configuration live and who it applies to
+#### User level
+`~/.claude/settings.json` Applies to every project.
+#### Project level
+`.claude/settings.json`, committed to the repo. Applies when the working directory is the repo. Useful to share with the team (allow/deny rules, conventions).
+#### Local project level
+`claude/settings.local.json` Personal overrides for a project and git ignored.
+#### Enterprise level
+`managed-settings.json` set by admins. Cannot be overridden by users or project files. It's for the whole organization and useful for security controls such as denying edits to environment files or blocking shell commands across all projects.
+
+### Where a human still has to look: placing the review gate by worst case cost
+You should always decide whether to put a human gate is to answer the question: "what is the worst outcome that could come out of this action?". You let pass things with a small cost but the higher the cost the better to introduce a HITL. Do not gate format fixing or working directory edits. Gate actions that are hard to undo, edits outside of the working directory or edits to security-relevant or protected file. The agent should never be the only gate for sensitive code. 
+Permission mode and gates are the same thign from two perspective: permission mode is what allow during a session, gates are when you want to override that for specific scenarios. 
+
+## Durable project context with CLAUDE.md, rules files, hooks, and subagents
+These are elements that allow to control better the context and the execution of the sessions.
+
+### CLAUDE.md
+It's a file that can be placed at the root of your project and it will be added to all of the prompts when working in that directory. It should contain project conventions and constraints. The `/init` command scans your codebase and generates a starter files. You can refine it and add your own instructions or requirements: testing commands, framework conventions. Be careful about the size as it will consume the context window.
+
+### Rules instruction files: scoping guidance to where it applies
+While the `CLAUDE.md` file is context that is applied on every prompt, there might be cases where a set of instructions should be applied only when working on specific. This is what rules are for. They are placed in the project's root under `.claude/rules` folder. They are markdown files where the rules, instructions, or conventions are specified. They must contain a YAML formatter that specifies the path patterns to which the rules apply to. The structure inside the `.claude/rules` folder is purely organizational and has no functional meaning.
+```
+---
+paths:
+ - "src/db/**/*.sql"
+---
+```
+
+### Hooks: running your own scripts at fixed points in the lifecycle
+A hook is an action you want the agent to deterministically execute under certain scenarios or conditions. One example is that you want an agent to run the prettier everytime it edits a file. Adding it to CLAUDE.md or having a rule for it might not be sufficient since the agent might ignore sometimes. Creating a hook that runs a command, executes a command or even a separate claude session is the right approach. They are defined inside the settings file and configured with the `/hooks` command. They are bound to specific events in the agent's lifecycle and optionally can be matched to certain tool types or commands when the event fires.
+#### PreToolUse
+Fired before using a tool, it can examine the tool type and its arguments and can either approve the tool execution or block it (exit with code 2 and put the error on the `stderr`).
+#### PostToolUse
+Fired after a tool is executed. It sees the result of the tool. This is useful for automated side effects such a formatting the code, triggering tests or audit logging the action.
+#### UserPromptSubmit
+Runs when prompt is submitted but before being processed by the model. Useful to inject context or validate the request.
+#### Stop
+Runs when the model finished processing. Useful for notifications, cleanup or committing the audit log.
+#### Notifications
+Notifications are sent when Claude Code needs permission to use a tool or Claude Code has been idle for 60 seconds. Use it to route those signals to an external channel or logging system
+#### SessionStart
+Runs when a session starts or resumes. Use it to initialize state, validate environment variables or confirm required services are reachable before the agent begins to work.
+#### SessionEnd
+Runs when a session end. Use it for teardown tasks, final audit writes, or notifications that the session has closed.
+
+### Subagents: delegating work to an isolated context
+It is a separate and isolated (doesn't have the main session's history) session to which some work is being delegated, and which returns the output to the main session when it finishes. You can define your own agents and specify them in the `.claude/agents` folder. They do not have preloaded skills unless you specify it in the configuration. There are predefined claude code agents such as the Explore and Plan which skip Claude.md and git status to keep research cheap and fast. The General-purpose subagent does load them instead. 
+
+## Packaging a workflow as a plugin:
+The previous mechanisms are used to give claude durable context and enforce behaviour. They live in the `.claude` folder of your project and committed to the remote repository. But what if we want to share a workflow with other people?
+
+### Skills are reusable workflows that the agent loads on demand
+A skill is a markdown file (`SKILL.md`) placed in the `.claude/skills` folder which generally contains the steps of a workflow that the agent must follow in order to achieve a goal. They contain a front matter that allows the agent to understand when the skill should be loaded and used. It can be setup through all the variants of the agent.
+#### Claude Code
+Put it in the `.claude/skills` folder. Loads on a description match or invoked by name.
+It runs into your terminal session, against your local files, under active permission mode and deny rules.
+It's filesystem-based and governed by the settings layer.
+#### Messages API
+Sent with the request. Requires code-execution and skills beta header.
+It runs inside Anthropic's code execution container. The skill's filesystem and tool access are whatever the container provides.
+The skill shouldn't imply that local files or local tools are available on the container or it will fail at run time.
+#### Agent SDK
+Loaded when the SDK runs but whether filesystem settings load is controlled by the `settingSources` configuration. Explicitly specify whatever you want to make available to it.
+It runs in the process the SDK runs, which is your environment limited by the configuration.
+Skills that worked in Claude Code don't necessarily work inside the SDK because of missing `settingSources`.
+#### Claude Managed Agents
+Defined as an API resource with the environment's settings (model, system prompt, tools, MCP servers and skills). They are loaded server side. Not related to your filesystem.
+It runs inside Anthropic's sandbox. You application sends and receives events so the skill has access only to what the managed sandbox provides.
+It's in public beta and requires the `managed-agents-2026-04-01` beta header. All sessions are stored server-side. Skills are attached when the agent is defined.
+
+### Three portability rules
+- Description is what helps the agent choose the skill so it must be precise and identify with the task it solves.
+- Local filesystem and local tools should not be part of the skill.
+- Subagent don't inherit skills. You need to list them explictly for them.
+
+Skills are useful for a task-specific procedure. You must take into account that it might run on different environments or sandboxes. For instructions that apply to all sessions use CLAUDE.md
+
+### Giving a workflow and explicit entry-point
+In claude code you can trigger directly a skill by using `/skill-name` (same as for commands but they are deprecated). You can put `disable-model-invocation: true` in the front matter if you don't want the agent to invoke it by itself. Plugin commands are namespaced automatically with the plugin's name so for example a command called `run-tests` under the `payments` plugin can be invoked with `/payments:run-tests`. This allows `run-tests` to be part of different plugins and distinguish them.
+
+### The packaging layer that makes a setup installable
+**Plugin**: a bundle of skills, hooks, subagents, and MCP servers. They can be distributed through a marketplace which can be created through a GitHub repository. With `/plugin marketplace add <owner/repo>` you can add a marketplace to Claude Code. Plugin replaces manual setup. A plugin places skills in `skills` directory and hooks, subagents, and settings go in their respective locations.
+Enterprise admins can also use plugins to install them on the personnel's machines. It can allow or deny which ones can be installed as well. You can push a plugin without personnel needing to run the install command by pairing the allowlist with the `extraKnownMarketplaces` in the settings. 
+
+### Decisions
+- Skills are a procedure for a task matched by its description. It's for an individual or team. Use it when you want a procedure to reach the context only when actually needed. Examples: PR review, deployment checklist.
+- Custom commands are a named shortcut that starts a procedure. It's for developers who want a predictable entry point for the task. Use it when the procedure has a clear name and you want to invoke directly.
+- Plugins are a bundle of skills, hooks, subagents, and MCP servers. It's for a team which wants to share the setup easily. Use it when you want to facilate sharing a working setup for multiple users.
+
+### Cost - Complexity - Risk
+#### Cost
+Skills add to the context. Plugins add installation and maintanence overhead.
+#### Complexity
+Plugins should avoid absolute paths as they will break on other machines. Any path or environment assumption must be avoided.
+#### Risk
+It is easy to forget to include in the bundle configuration or environment variables that are available only locally. It's the same for hooks or skills. The bundle must be self sufficient.
+
+## Building and configuring an MCP server: transport, scope, and the GitHub server
+
+An MCP server is the layer that exposes tools to Claude from outside your codebase. They are ran on the server.
+
+### What is an MCP server and why is it different from wiring a tool directly?
+Defining a tool into your own application code implies you are responsible for the implementation and maintainance. MCP separates tool definitions from individual applications and makes them easily shareable. It's a process that exposes tools, resources and prompts that MCP clients cant use.
+#### Resource
+It's data that can be read from the server. You can fetch it through its address which can be either direct `/documents` or templated (with parameters) `/documents/:id`. Reach for a resource when you want to add data to your context but you don't want to wast a tool call on it.
+#### Prompt
+Pre-written instruction template the client can consume. It's use to share a prompt that is well written and evaled so it produces better results that what an average would be able to write.
+
+### Transport
+This is the communication layer between the client and the server
+#### stdio
+It can be used only when client and server are running on the same machine. Since the client runs the server as a sub process it can send events on the server's input and read results from the server's output.
+#### HTTP
+It makes the tools available to any remote client through the classic HTTP protocol. You must provide a URL when the client wants to connect to it. Useful for teams or publicly available tools. 
+#### SSE (deprecated)
+Superseded by HTTP it was used to communicate through events with the server. It still needed an URL.
+
+### Context cost
+Tools available on an MCP server will be generally added to the context of the since the first request. Adding many MCP servers can generate costs. There are alternatives that allow for discovery before loading them all or you can allow or deny specific tools as well. Up to 10% of the context tools will be loaded by default.
+
+### Prompt caching: paying once for reusable requests
+Both MCP and long sessions expose one common problem. You are paying for a lot of repeated information. The alternative to this is to enable prompt caching which reduces the cost when part of a request does not change with time. For example tools or system prompts will repeat for all of your requests. These will be written with the first request as a prefix. The following requests will be reusing that so they will be more cheap.
+You can set caching breakpoints although how you do it differs on how you are working. With the Messages API you add a `cache_control` field set to `ephemeral` to the last block you want to be cached for example.
+The cache has a time limit. The default is 5 minutes. You can set to 1 hour using the `ttl` set to `1h` on the breakpoint. This is useful for the situations where the tasks require longer breaks between requests. It applies only above a minimum token threshold (1024)
+
+### Retrieval-augmented generation: how Claude pulls in only the knowledge a request needs
+It is a technique used to avoid overloading the context, when you need documents to be added to the context but selectively based on the type of task. Material is stored outside the context window and finds the parts that are most relevant to the current request.
+#### Classical RAG
+Source material gets chunked, converted into a set of numbers (embedding) and stored into an indexed database. When information is needed the request is also embedded and the stored information is returned based on similarity of the embedding.
+#### Agentic search
+It does not require indexing because the agent will go look through the live sources and retrieve the information most relevant. Agentic search is similar to how MCP are discovered instead of all being loaded upfront. Claude Projects works in the same way as it surfaces only relevant information.
+
+In order to understanf which to use consider:
+- How it scales. You must build it in such a way that as the knowledge base grows, your requests will still retrieve the same slices relevant to a given question. The source grows but the request stays the same.
+- It's only good as what it finds. The model reasons over the slice it receives so there must be an effective way to identify relevant information. For example having files with vague names won't be useful (`notes_final_v3.pdf`). Descriptive names help (`Q3 refund policy, updated August 2024`). Grouping related files also helps.
+
+### Configuration scope: who loads the server
+#### Local
+Stores the server config in the projects `.claude.json` under the project's path. Only applies to a project. It's the correct path for something you are not ready to commit to the repository or for tooling that only makes sense in a specific project.
+#### User scope
+Stored in the personal Claude settings. It's personal. Not shared in the repo. E.g. local database tool or a script you personally rely on.
+#### Project scope
+Stored in the `.mcp.json` file at the root of the repository. Everyone cloning the repo will be able to use it. Useful when needing to share it with the team. Do not commit credentials if authenticated. For a stdio server the configuration stores the command so everyone using it will need to have the runtime environment (e.g. Node) installed locally.
+#### Enterprise scope
+It's managed configuration controlled by an admin. They can be pushed to all personnel without individual configuration steps. Useful for shared internal services, security tooling, or any server that must be present across the organization and cannot be left to individual developers to configure.
+
+### Permission rules that target a single MCP tool, not the whole server
+You can apply permission rules to individual mcp tools. In order to that you must use the `mcp__server__tool` convention to target a specific tool. Therefore you could allow the `mcp__github__create_issue` tool to run without a confirmation. You could also deny write tools and allow read ones. A deny on a tool overrides an allow on the server. At the same time, if you're using the API MCP connector you can enable whether the agent sees or not a tool through the `mcp_toolset` and the `enabled` flag. You can still establish permissions on the enabled tools. While the enabled flag is a context-cost and scope control, the permission is a governance control.
+
+### MCP setup reference
+- Context: Personal local tool
+ - Transport: stdio
+ - Scope: local
+ - Config location: `~/.claude.json`
+ - Secrets handling: Env variables, never in config
+- Context: shared team server
+ - Transport: http
+ - Scope: Project (`.mcp.json`)
+ - Config location: `.mcp.json`
+ - Secrets handling: OAuth or env variables. Don't commit API keys to repo
+- Context: Personal experiment
+ - Transport: stdio or HTTP
+ - Scope: Local
+ - Config location: personal claude settings
+ - Secrets handling: environment variables only
+- Context: organization-wide deployment
+ - Transport: HTTP
+ - Scope: enterprise
+ - Config location: managed-settings (admin controlled)
+ - Secrets handling: secrets managed by admin. Config locked to prevent override.
+
+### Cost - Complexity - Risk
+#### Cost
+MCP servers add tools to the context window and makes the request larger. Load the ones you need for the task.
+#### Complexity
+Transport and scope are independent decisions but they interact. stdio can't be a project-scoped because it runs only on one machine. Match transport to where the server runs.
+#### Risk
+Never commit API keys in the `.mcp.json`. 
+
+#### Handles well
+A reusable integration you want to use across multiple agents and sessions, share with teams and that is stable to maintain as a separate process.
+#### Adds cost or complexity
+Careful for secrets management. MCP servers are a new place where secrets could be shared inappropriately. 
+#### Use a different approach
+For a one-off task the tool can live in the codebase. For things that are not reusable. Avoid the cost of maintainance of an MCP server for something used by asingle app or person.
+
+## Connecting Claude to enterprise systems and authenticating it securely
+
+This is about an integration that needs to work in a regulated environment, the identity, secret-handling, and data-residency that are required for a production deployment.
+
+### Why enterprise integration is different from a working prototype
+Relevant questions for production deployments:
+- Who is the model acting as?
+- Is that identity auditable?
+- What data can it access and does that data leave the organization?
+- Can an admin lock the configs so that no individual developer can change the auth setup?
+- Can the access be logged in a way that satisfies a compliance audit?
+
+### Authentication patterns by service type
+Crendentials should never travel with the configuration referencing it, only a variable reference which lives in the environment or in a secret store. Store service-account keys in a secret manager, rotate them on schedule or in case of a leak. 
+#### Remote services with user identity
+OAuth. Client initiates a browser based sign-in flow. User approves. Token is issued and stored. No manual steps handling the token. It is the expected pattern for cloud services,SaaS tools, and any integration where the user's identity is part of the authorization model.
+#### Remote services with service identity
+API keys passed through environment variables. Never to be committed. Lives in the environment at the point of execution. For a CI pipeline, it is injected as a secret by the runner.
+#### Local services with file-system access
+stio transport with no auth. Security boundary is the filesystem permission model. A denying rule is the governance layer.
+
+### Managing the secret after authentication: storage, rotation, and separation from config
+#### Separation
+A credential never travels with the config that uses. It is referenced through a variable. Configurations are generally committed, shared, and cloned and a credential committed will live in the history even after being overwritten.
+#### Storage
+Environment variables are a good choice when the value lives on a single machine. Like a developer's machine or a CI pipeline. It is injected ar runtime and it's not written on disk.
+For a value shared between people or machines then a secret store is better. It is a managed service that holds and centralizes the value. It's easier to rotate it and records who read it. It can be audited
+#### Rotation
+A credential should be replaced on a new one on a regular basis. It should also be done in case of any possibility of exposure. This is why it is important not to put it in the code. Switching a credential in the code is very complicated while storing in a secret manager or injecting it in an environment variable is a lot easier.
+Additionally if the credential is scoped to the narrowest access and keeping a record of which services use which credential makes rotating easier.
+
+### What regulated industries add on top of working authentication
+In case of more regulated industries such as financial or healthcare there are more issues to solve. Where is the data processes, how access is logged and whether configurations can be locked by an admin. This is why enterprise managed configuration are a good solution for such cases. An admin configured setting can't be overwritten by the personnel.
+Hooks can answer the logging questions. In particular for the logging question since a hook fires deterministically.
+Data residency can be answered through a server configured with an HTTP endpoint specific for each region which combined with a platform deployment that pins processing to that region gives the a compliance reviewer the answer to where the data lives, goes and it's being processed.
+
+### Code modernization: applying the full module to legacy change
+Rewriting a legacy codebase is a good example where all the tools from the module can be applied. You use plan to figure out what the changes need to be and build confidence on how the agent will be acting giving that it's in read-only mode. Review the proposed changes in order to search for possible issues. You can then set hooks to avoid that certain files or paths should be modified. Use CLAUDE.md to enforce conventions that you want to be applied to the new code.
+For modernization work the following questions should be used as a reference:
+- What is the blast radius of a change? What could go wrong
+- How are changes audited? Is there any audit trail that needs to be implemented?
+- Who approves the changes before the next one begins?
+
+### The authentication and integration checklist
+- Service type: remote with user identity (SaaS, cloud)
+ - Auth method: OAuth
+ - Where secrets live: token issued by OAuth provider and stored by client
+ - What gets logged: PostToolUse for audit
+ - Who can lock the config: admin via enterprise setting
+- Service type: remote with service identity
+ - Auth method: API key
+ - Where secrets live: environment variable
+ - What gets logged: PostToolUse for audit
+ - Who can lock the config: admin via enterprise setting
+- Service type: Local
+ - Auth method: filesystem permission
+ - Where secrets live: No credential needed. Deny rules enforce path
+ - What gets logged: PostToolUse for audit
+ - Who can lock the config: deny rules in enterprise managed settings
+ 
+### Cost - Complexity - Risk
+#### Cost
+OAuth is a step per user. API key involves rotation and audit logging through PostToolUse hooks.
+#### Complexity
+Regulated environments are much more restricted than development. They need to be considered when scoping the work.
+#### Risk
+Hardcoded credentials, no audit log, and no central locking mechanism will not pass a regulatory review.
+
+### Takeaways
+#### Permission mode is a risk decision, not a speed decision
+Claude Code gives you modes ranging from prompt-before-everything to prompt-for-nothing. Permission mode should match the risk profile of the work and environment, not the preference for fewer prompts. A bypass mode on a developer workstation against a live codebase removes every checkpoint between the agent and your files. A deny rule on the path that must not be touched, set at the project or enterprise level, covers the gap that a mode alone does not.
+#### An AI code review gives you a set of findings to triage, not a verdict to apply
+Trust the findings the reviewer can prove from the diff in front of it, like a missing null check or an unclosed resource, and confirm them on the lines it cites. Treat any claim about runtime behavior or another system as a hypothesis to test, because the reviewer made that claim without the evidence that would prove it. Put the human gate at the point where a finding turns into an action that’s hard to reverse and raise the reviewer’s accuracy by giving it the conventions it would otherwise have to guess at.
+#### A skill is portable, but “runs everywhere” is something you design for
+The same SKILL.md can run in Claude Code, on the Messages API, and through the Agent SDK, but each one loads and sandboxes it differently: filesystem discovery in Claude Code, beta headers and a code execution container on the API, and settingSources on the SDK. A skill scoped to a clear description and free of local-environment assumptions ports cleanly; one that assumes the terminal it was written in does not. In every runtime, subagents start clean: they do not automatically preload skills.
+#### Durable context requires the right mechanism for each concern
+CLAUDE.md is the session-persistent project memory, but it dilutes with size. Rules files scope guidance to where it applies. Hooks enforce guardrails deterministically, not probabilistically. Subagents keep exploration work out of the main context. These four mechanisms each solve a different problem, so forcing all of them into CLAUDE.md produces a single file that is harder to maintain and easier to ignore
+#### A shareable setup requires portable components
+A plugin that references an absolute path to the author’s home directory will install on one machine and fail on all others. Skills, hooks, and plugin components that will be shared must reference paths relative to the project root, and any environment variable requirement must be documented or validated at install time. Test the install from a clean machine before distributing.
+#### Transport and scope are independent decisions with dependent consequences
+stdio is for servers that run on your machine. HTTP is for anything hosted remotely or accessed by multiple developers. Local scope keeps a server personal; project scope shares it with the repo via .mcp.json. The combination must match the deployment intent: a shared team server requires HTTP transport and project or enterprise scope. A stdio server in .mcp.json is a configuration that looks shareable but is not.
+#### Enterprise integration requires identifying the security requirements before deployment.
+A regulated customer asks about identity, data residency, access logging, and configuration control. The answers come from OAuth for user-identity services, environment variables for service credentials, PostToolUse hooks for audit logging, and enterprise managed settings for configuration lock. None of these is hard to implement, but all of them are hard to retrofit after a production deployment has failed a security review.
+
+
