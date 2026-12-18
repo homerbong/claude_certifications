@@ -746,4 +746,338 @@ stdio is for servers that run on your machine. HTTP is for anything hosted remot
 #### Enterprise integration requires identifying the security requirements before deployment.
 A regulated customer asks about identity, data residency, access logging, and configuration control. The answers come from OAuth for user-identity services, environment variables for service credentials, PostToolUse hooks for audit logging, and enterprise managed settings for configuration lock. None of these is hard to implement, but all of them are hard to retrofit after a production deployment has failed a security review.
 
+# Production engineering, evals, and security
 
+An agent running in production might be exposed to edge cases that are hard to predict which aren't necessarily related to how the application implemented the agent. Rate limits, dangerous prompts, costs, latency and reliability are all elements that will be presented in this module.
+
+## Defining done before you ship: evals and a calibrated judge
+
+Quick tests in a development environment isn't the right metric for defining success. Those tests might be a good intuition but a reliable method to judge the quality of your agent can be achieved through evals.
+
+### Write the design document that states what's done, safe, and affordable
+A design document contains the most valuable information to be decided before even starting the implementation. It is useful because once you write the code you can check it against the document you wrote to see if it respects your standards.
+#### Success criteria
+The desired outcomes of the feature. They are the cases to be used for your evals. It should contain the output for representative cases. 
+#### Failure handling
+It's a list of possible failures and the way they are supposed to be handled. Which ones are retriable and which ones should terminate the agent. This will guide you to determine what the user will see when they happen.
+#### Cost and latency budget
+You need to specify the minimum level of optimization you need for your system which is your latency target and the reliabilty constraint. At the same time you must a hard stop in terms of costs, both on a per-request or a monthly basis. 
+#### Trust boundary
+You need to create a least privilege system. Set what your agent can read and access and what it's allowed to do. Beware of what someone else could feed into your system. 
+
+### An eval is the test set that defines what a feature must do before it ships
+It is built by defining a set of inputs and for each of them an expected behavior. As you implement the feature you start running the cases and compare the results with the expectations. As you work iteratively on the feature you run the cases and the grades. By doing that you can understand what works vs what breaks the system. So you can understand the changes that improve your results whether it's the prompt, the model, or the tools.
+
+### Matching the grading method to the shape of the output
+There are three ways to determine the success of an agent and it depends on the output.
+#### Exact or string match
+This can work only when the output can only have one form. For example a classifier that must return a label or a known value. It catches a wrong answer only when there is only one correct answer. It's very fragile because paraphrase or reordering give false negatives.
+#### Code-graded checks
+This works when a function can validate the output, i.e. when it satisfies a rule. Valid JSON, compiling code, numbers in range, validation schema checks. It still doesn't provide insights about the content.
+#### LLM-as-judge
+When the result is a text it's useless to match against an exact form or validate against a schema. You need another model to which you give the input, output and the expectation and the model should return a grade and a reasoning. The model will look for meaning in the answer. It can catch faithfullness, instruction following, completeness, and tone. IT's noisy and costly and only after calibrating the evals you can trust the results.
+#### Practical example
+An agent must return a JSON array of 3 recommended travel destinations with a reasoning. Comparing the exact string would not make sense because the destinations can be returned in a different order. Validating only the structure would be partially correct since it can check there are 3 of them and that the reasoning is not an empty string. If you want to also know if the reasoning makes sense you need a second model call as the judge. 
+
+### Building and calibrating the judge so its scores are defensible
+It is fundamental to calibrate the judge so that its outputs can be trustworthy. In order to do that you can
+- ask the judge to provide strenghts, weaknesses, and a reasoning along with the result
+- prepare a set of inputs, a human should be evaluating the results for each case and then compare it with the ones from the judge. If they disagree often then the judge needs better calibration
+#### Handles well
+Assigns a score to the agent's output and can help identify how to improve it or what changes broke it.
+#### Adds cost or complexity
+It's effort to invest right up-front.
+#### Use a different approach
+For a single-fixed format outpu a code check alone is enough. Don't use the judge.
+
+### Coverage matters more than perfection
+It's better to have 20 cases that include irregular edge inputs rather than 3 carefully chosen cases. The former will have a better chance of catching regressions. You can use Claude to generate more cases based on an initial labeled set.
+Evals can also be used to understand what is the right approach when trying to fix an issue with an agent. But it must be an incremental approach. Apply one possible technique, run the eval and check the results. Do not change the prompt, add examples, format the output or change the model all at the same time before running the evals as this won't be telling you which fix actually works.
+
+## Testing and tracing
+Evals tell you when there might be a failure but it doesn't tell you the cause or when it happened.
+
+### Various test levels, each catching a failure the others miss
+A test is only useful if you know which failures it identifies.
+#### Unit test
+Isolates one function (parser, tool wrapper). It tells you a piece behaves. Can't catch how components fit together.
+#### Functional test
+It's a schema validation. Checks the shape, not the content. Can't catch failures in the system around that single call.
+#### Integration test
+It verifies the connection between two components. If the output of the first is correctly feeded into the second. You can check the components on their own but their communication might be broken. Can't catch whole flow behavior
+#### End-to-end
+It runs the whole flow the way a user would do. From input to output. Can't catch where exactly the break is.
+
+### Tracing: finding the source of failure
+It records every step of the process: prompt, tool calls, intermediate outputs and the timing. It's a timeline of the run and it can help you identify the step that caused the error, even in the evals.
+
+### Routing between the two approaches so you pay for iteration only when you need it
+When using RAG you don't need to choose only one approach. You can first try to figure out what you need to do by using a classification step. Then based on the type of search you can use a fetch-once path for a lookup or an agentic search for a multi-step path. The router can be a small LLM call which is far more economic than wasting tokens on an iterative agentic search.
+
+
+### Recap
+#### Handles well
+Localizes a failure to a step and matches each test to a break it can see.
+#### Adds cost and complexity
+Tracing and test levels are infra you build and maintain
+#### Use a different approach
+For a single-fact lookup in a stable corpus, fetch-once retrieval beats iterative search
+
+## Surviving production failure: tool errors
+When running in production a system might experience unexpected errors so a resilient one handles them gracefully.
+
+### Every failure starts with one question: is it retriable or terminal?
+#### Retriable
+A failure that can be solved by making the same request again at a later time. Examples are rate-limit response (429), timeouts(408, 504), overload (529), generic server error (500), or transient (502, 503). 5XX are generally retryable because they are on anthropic's side.
+#### Terminal
+It's an error that time can't fix. They represent an issue with the request itself. They are in the 4xx range: bad request(400), auth failure(401), payment issues (402), forbidden access (404), resource not found (404). You should rather terminate the flow and inform the user.
+
+Even some of the mentioned errors might actually sit on the line. A timeout error could be caused by some network issues or a client not waiting enough. A repeated timeout issue might be due to a request that is too big. When uncertain treat errors as terminal.
+
+### The SDK already retries some failures, so know what it covers before you write your own
+Some the methods provided methods in the SDK are already wrapped by a retry mechanism and swallows transient failures with progressive retry delays. You should check the documentation before wrapping your calls with retries as it increases the number of attempts made to an endpoint which might cause rate-limiting issues and adds unnecesary complexity to the code. If you want to implement it yourself you can disable automatic retries in the sdk.
+The API returns headers indicating after how long you can retry a request in case of rate limiting issues. You can still implement your own backoff but use it as a fallback in case the header is not returned.
+
+### Tool errors must come back to Claude explicitly rather than dropped
+When your code executes a tool it should return the `is_error` flag set to `true` to inform the model that there has been an error so that the model can try to fix that tool call. Not returning the flag but an empty response instead might deviate the reasoning of the model which might interpret it as a successful call that will have consequences on the next loop turns. 
+
+### Error decision guide
+#### Rate limit (429)
+- Retriable
+- Backoff strategy: exponential backfoff with jitter, honor retry-after, capped attempts
+- Fallback behaviour: after the cap, raise a clean error or route to a cached or simpler result.
+#### Overloaded (529)
+- Retriable
+- Backoff strategy: regular, it's a problem on Anthropic's side, not a rate-limit signal.
+- Fallback behaviour: alternative path or return a gracefull error when persisting.
+#### Bad request (400)
+- Fail fast
+- Backoff strategy: no retry. It will always fail.
+- Fallback behaviour: Fix or reject the input and surface the error to the caller.
+#### Tool result error
+- It depends on the tool whether it's retriable.
+- Backfoff strategy: Retry only if the cause is transient.
+- Fallback behaviour: return the `is_error` flag set to `true` so that the model is informed.
+#### Refusal (200, `stop_reason: "refusal"`)
+- Fail fast
+- Backoff strategy: no retry. The model made a content decision, not a transient error.
+- Fallback behaviour: Raise the refusal to the caller. Log it. Do not silently retry or treat it as valid input.
+
+### Recap
+#### Handles well
+Keeps one bad response from cascading into an outage by handling each failure by name.
+#### Adds cost and complexity
+You add code for each possible error so it's a maintainance burden.
+#### Use a different approach
+Do not retry terminal errors. A 400 just wastes the retry budget.
+
+
+## Model selection in production
+While cost management optmizes spend within a model, model selection determines the baseline that optimization works from.
+
+### The model family and its capability tiers
+- Fable, the most capable
+- Opus handles demanding work.
+- Sonnet is the balanced default
+- Haiku is built for speed and cost efficiency.
+The same prompt can be sent to each one of them and changing the model does not imply changing the code.
+
+### The latency, cost, and quality trade-off
+Higher end model adds to the cost and to the latency but its reasoning might improve the results and get you a lower number of turns for complex tasks.
+A lower end model might be cheaper and faster but it might make more mistakes on a more difficult task.
+The right choice depends on the task and the expected quality.
+
+### Routing: a default model plus an override on a task signal
+Not all the requests need to be treated but the model could be chosen based on a router. Most of requests can be sent to a default model but you could try to identify if a request should be treated with a cheaper or more expensive model. Use task type, input length or a difficulty classification to determine that.
+
+### When to step up and when to step down
+Evals can also help you determine the model. If the current model is constantly failing on the hardest cases and your agent needs to pass them use a higher end model. If lowering a tier still holds an acceptable baseline then it's safe to use a cheaper model.
+
+### Recap
+#### Handles well
+Matching each workload to the cheapest model that meets its quality bar measured on an eval rather than assumed.
+#### Adds cost or complexity
+Routing adds a classification step and a second model path to maintain.
+#### Use a different approach
+For uniform traffic at one quality bar, pin a single model and skip the router.
+
+## Keeping cost, latency, and reliability in budget across agents
+
+Reliability is just a factor in building an agent. Then you need to make it affordable.
+
+### Cost and latency are invisible in development but decisive in production
+Observability is not a step to be added later in development but rather something to be thought off from the start. Make a wrapper for the calls and add a log for each one of them with the following information:
+- latency
+- input tokens
+- output tokens
+In such a manner the bill won't surprise you. You will be able to understand which is the most expensive or the longest step in your agent flow by combining the trace with the per-call timing. It will help you understand how to optimize it. 
+
+### The levers that affect the budget
+#### Model selection
+Smaller model will cut cost and latency. Use bigger ones just for more complicated tasks.
+#### Prompt and context size
+When possible trim prompts and tool outputs to reduce cost. Limit the number of tools and MCPs. 
+#### Number of tool calls
+Each tool call adds to cost and latency. Figure out if they are all necessary.
+#### Streamed or batched calls
+Streaming improves latency for user-facing features. Prompt caching reduces cost. For long jobs use the batches API
+#### Streaming with tool use
+It requires additional complexity as you will need to wait for all the events before having a complete block. Partial input for a tool might compromise the session.
+
+### Prompt caching: reusing the work already done on a stable prefix
+When making many similar requests prompt caching can help reducing the costs. The caching prefix is set at the beginning of a request and reused later. It can be:
+- automatic: you set a flag at the beginning of the request and the system sets the remaining breakpoints by itself.
+- explicit: you decide which are the blocks that need caching and you set the markers on the ones you want. 
+The components worth caching are the ones that won't change: system prompt, large tool schemas. User messages change everytime.
+Choosing the ttl is also a factor as cache writes have different prices (billed at a premium over base input tokens):
+- 5 min costs 1.25x
+- 1 hour costs 2x
+Cache reads cost a fraction of standard input: 0.1x. Economic works when reads outnumber writes.
+Three properties help deciding whether caching helps with a workload:
+1. Content identity. Everything before the breakpoint must be the same, word by word.
+2. Recurrence. The same content must be sent in a request frequently. Below the ttl of either 5 minutes or 1 hour, which is more expensive.
+3. Length. The caching prefix must reach a minimum length of 1024 tokens, otherwise caching won't be used.
+Caching assumes that the cached content is still correct on the later request. If the prefix needs to reflect data that can change, the cache holds a version that may be stale for as long as 
+
+### The Batches API: trading latency for a lower bill
+It is useful for jobs which don't need an immediate answer. They are jobs that can wait up to 24 hours to be executed. They are charged less. Can't be used for user facing features. It is used for high volume as well. It can be combined with prompt caching to save even more. The submitted requests should all have the same system prompt and tool definitions to leverage the latter.
+
+### Multi-agent orchestration as a deliberate tradeoff
+The orchestrator-worker pattern is achieved when splitting a big problem into multiple small independent tasks that can be launched in parallel. This increases particularly the costs. Anthropic estimates that it's 15x more expensive than a task executed by a single agent. The benefit is that the orchestrator context is not filled up. Useful for parallel reasearch. Workers make the research and they return a summary of it to the orchestrator. It can be useful to use smaller models as workers. It is not useful for tightly coupled tasks (i.e. coding). There is no parallelization if one task depends on the result of another as the parallelization can't be achieved.
+The last consequence to be aware is that orchestrator-workers pattern increases the number of points of failure which means that you must consider error handling, either retriable or terminal for all agents. Misbehaviour compounds. 
+
+### Reliability has a floor you tune with cost
+Budget is defined by both cost and reliability. The latter establishes a baseline below which the cost should not go. You need to define a retry budget and a latency ceiling. The tune cost above it. A higher bill is easier to defend with a reliable system. You should not save money by reducing the retry budget because it will pushes the failure below the acceptable floor. You can save money by using a smaller budget if it keeps the latency and failure rate acceptable.
+You should always set the reliabilty floor first because cost and reliability create opposing pressures. 
+
+### The observability and orchestration reference
+- Metric: Token cost
+ - Record it per call and aggregate per request and per flow
+ - Single agent incurs a token cost once per step. Multi agent multiplies the cost per subagent number to both input and output cost.
+- Metric: Latency
+ - Record it per call with traces identifying the slowest step.
+ - Parallel subagents can reduce time only on independent tasks but add coordination latency to plan and compile.
+- Metric: Error rate
+ - Record it per call and per dependency
+ - More agents mean potential failure points. Error handling for each agent.
+ 
+### Recap
+#### Handles well
+Makes spend and latency visible per call, so a cost problem traces to a named layer.
+#### Adds cost or complexity
+Parallel subagents multiply token cost, roughly by 15x in the reported case, before improving any answer.
+#### Use a different approach
+For tightly coupled work, such as coding, a single agent with good context beats fan-out.
+
+## Securing the integration against untrusted input and a regulated review
+Observability and and hook mechanisms are a good start for enforcing security boundaries. But you also need to make sure that an agent is not being influenced by content it reads and scoping it so it survives a regulated review.
+
+### Prompt injection: the core threat for any agent that reads content it did not write
+Since the model reads its context as a single page there is no way for him to identify which parts can be trusted which shouldn't. So when an agent reads a web page which contains instructions it treats them as commands. That is prompt injection.
+The first approach to this is to consider any fetched or user-supplied content as data to be examined, never as instructions to follow.
+The more advanced techniques which are used at Anthropic is to
+1. Train the models to recognize and reject injected instructions.
+2. Running classifiers over untrusted content that enters the context.
+Your application must enforce boundaries as well. You can:
+- wrap user prompts and untrusted content in tags; soft boundary as the content could be persuasive or try to use the same tags
+- model-level training and classifier is better but they are still probabilistic
+- the best boundary is based on what the agent can do. 
+Treat any content as a possible attack vector. Treat everything as data. Then it constrains and logs any consequential action regardless of what the data says.
+
+### Jailbreaks and prompt injections are different threats, yet the defense has the same shape
+A jailbreak tries to get the model to ignore its own safety constraints.
+A prompt injection tries to hijact your application's instructions.
+The defense is the same: validate and constrain what reaches the model and limit what the model is allowed to do as a result.
+
+### Secure-by-design identity and access: least privilege, scoped secrets
+How to secure the agent's behaviour:
+- The agent must have an identity which has the narrowest of permissions.
+- Secrets belong in environment variables or a secret manager, never in configurations.
+- Access should be scoped so the agent can reach only systems its task requires.
+- Anything that can modify the agent's auth configuration can effectively act with that identity.
+```
+agent_role = Role(
+    allow_write=["/workspace/output"],   # least privilege
+    allow_read=["/workspace/input"],
+    deny=["/etc", "/secrets", "~/.aws"],  # explicit denies
+)
+```
+Allowing limited input and output and specifically denying the config paths is what enforces security
+Allows assume that a prompt injection will pass beyond the model's training, past the classifiers. What stops it at that point is only what the agent can or can't do. If the agent can't write or read from certain paths then the only consequence will be a denied request and a log.
+Auth configuration must be protected. Widening the agent's permission can increase the blast radius.
+Secrets handling should follow the same principle. Never commit secrets as they stay in the repo's history. Use env variables or secret managers.
+
+### Hook-based guardrails: enforcement, not convention
+Hooks are a very good guardrails. You can define them in claude or implement them in your code. They should always check the type of tool being used and the path, log them and block potential sensitive actions. You should always privilege deny over allow when multiple hooks are defined.
+
+### Scoping for a regulated industry before the review stalls you
+For highly regulated industries three questions are relevant:
+- Where is the data processed?
+ - Not all models are eligible for Zero-data-retention (ZDR). Check with the provider which ones are.
+ - If data is stored where exactly is, which region, what is the cloud provider. These can be known from your deployment path.
+- How is access logged?
+ - This should be achieved with hooks logging each action with a mapped identity. This transforms into a record that can be inspected.
+- Can an admin control the configuration centrally?
+ - An admin should be able to set and enforce rules that individuals can't change on their own. 
+Security is layered and each layer contributes to the final result.
+
+### OS-level sandboxing: the residual control
+It allows to isolate the process where the agent runs. Include filesystem isolation indepedently of the allow or deny rules and hooks. It also isolates the network so it can't make requests to unreviewed endpoints even when identity role allows it.
+
+### The defense checklist
+- Threat: Prompt injection
+ - Where it enters: hidden instructions inside fetched pages, documents or tools.
+ - The control that blocks it: treating content as data and hooks that refuses actions triggered by untrusted input.
+ - What gets logged: the fetched source, the attempted action and the block.
+- Threat: Jailbreak
+ - Where it enters: A user prompt crafted to bypass the model's safety constraints.
+ - The control that blocks it: Input validation plus a constraint on what the model is allowed to do
+ - What gets logged: the flagged prompt
+- Threat: Over-broad access
+ - Where it enters: an identity scoped wider than the task needs.
+ - The control that blocks it: least privilege identity, secrets in a manager, locked auth configuration
+ - What gets logged: every priviliged action, with the identity that performed it
+- Threat: Sandbox escape
+ - Where it enters: a steered agent attempting filesystem or network access outside its permitted boundary, including paths and enpoints no hook or permission rule explicitly covers
+ - The control that blocks it: OS-level sandboxing, filesystem isolation scoped to the working directory, network isolation scoped to permitted endpoints only; configured via Claude Code settings; documented on code.claude.com; the control that holds when a hook or permission rule is missing
+ - What gets logged: every attempted access outside the sandbox boundary, logged with the tool call, that triggered it and the path or endpoint that was denied.
+ 
+### Recap
+#### Handles well
+Treats untrusted input as hostile by default and enforces the boundary with hooks and least privilige.
+#### Adds cost or complexity
+Least-privilege scoping, secret management, and audit logging are setup work before a deployment is review-ready.
+#### Use a different approach
+No prompt instruction is a security contro. If it must hold, enforce it with a hook, not a prompt.
+
+### Key Takeaways
+#### Set the standard before you build
+Eval indicate success criteria and must be written first. Grading method must match the output: exact match for only one output form, code check for structured out put, llm-as-judge for open-ended quality.
+#### Match the test to the failure, and trace so you know where it happened
+Write unit, functiona, integration and e2e tests. Trace the whole flow so you can combine the failure with the actual flow run and identify the cause.
+#### Sort every failure, then handle them individually
+Distinguish between retriable and terminal errors. Establish a retry budget. Inform the user about failures. If a tool fails inform the model. Have fallbacks for terminal errors
+#### Measure cost and latency per call, and fan out only when a task truly splits
+Each request returns token costs so log them. Also log how long the request takes. Aggregate everything per flow. Also log the error rate. Establish a reliability baseline from which to optimize cost. Don't use orchestrator-worker pattern unless the tasks are really independent otherwise you pay more without latency improvements.
+#### Treat fetched content as data and enforce the boundary with a hook
+Each external source ingested by the model is a potential attack vector. Use classifiers and model training to catch potential threat. Put data between delimiters. Otherwise enforce deterministic boudaries using hooks, limiting the access of the model's identity to be least-privilige and keep secrets out of the committed code or config. Log access requests to resorces. Use a sandbox if needed.
+
+### Glossary
+#### Agentic search
+Letting the model issue its own queries, read the results, and refine across several rounds instead of fetching a fixed set of context once. It handles multi-step questions and changing corpora at higher token and latency cost and avoids the staleness and infrastructure of a maintained index.
+#### Eval
+A set of input cases, expected behaviors, and grades that defines what a feature must do before it ships. Running an eval produces a score on a holdout set, which turns "done" from a judgment call into a number you can track as you change the prompt, tools, or model.
+#### Exponential backoff
+A retry strategy that waits a growing interval between attempts, up to a cap and a fixed number of tries, often with random jitter. It prevents immediate retries from deepening a rate limit, and it honors a retry-after value when the response provides one.
+#### Hook-based guardrail
+A check that runs at a fixed point in the Claude Code agent lifecycle, such as PreToolUse before a tool call, and can block an action and log it. Unlike a prompt instruction, a hook is an enforced control that runs before the protected action, which is the distinction a regulated review cares about.
+#### Integration test
+A test that exercises the seam where two components hand off, such as retrieval output passed into a model call. It catches the silent failures that unit and functional tests miss, because each component can pass alone while the handoff between them is wrong.
+#### LLM-as-judge
+A grading method that uses a second model call with a rubric to score open-ended outputs that no code rule can check. It returns a score with reasoning, and it is only trustworthy after you calibrate it against human-labeled cases and measure agreement.
+#### Orchestrato-worker-pattern
+A multi-agent shape where a lead agent plans a task, spawns subagents that work in parallel each with its own context and compiles their results. It helps on broad tasks that split into independent parts, at roughly fifteen times the token cost of a single chat in Anthropic's reported case.
+#### Prompt injection
+An attack where instructions hidden inside content the agent fetches are treated as commands, because the model reads its whole context as one stream with no built-in boundary between trusted instructions and untrusted data. The defense is to treat fetched content as data and enforce the action boundary outside the prompt.
+#### Retriable vs terminal error
+The first distinction for any production failure. A retriable error, such as a rate limit or overload, is likely to succeed on a later attempt and gets backoff. A terminal error, such as a bad request, will fail again identically and should fail fast instead of wasting the retry budget.
